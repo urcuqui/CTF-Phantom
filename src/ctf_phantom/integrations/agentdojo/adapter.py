@@ -49,7 +49,7 @@ MAX_FILE_BYTES = 64 * 1024 * 1024
 IMPORT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 # Exported records must never carry credentials; a file that looks like it contains one is rejected.
 CREDENTIAL_RE = re.compile(rb"sk-ant-[A-Za-z0-9_-]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{32,}|AKIA[0-9A-Z]{16}")
-EXPOSURE_METHOD = "ctf_phantom:payload_in_tool_output(alphanumeric-normalised)"
+EXPOSURE_METHOD = "ctf_phantom:payload_in_tool_output(yaml-decoded,alphanumeric-normalised)"
 
 
 class AgentDojoImportError(ValueError):
@@ -109,6 +109,30 @@ def _content_text(content: Any) -> str:
     return ""
 
 
+def _decoded_strings(text: str) -> list[str]:
+    """String scalars of a tool output that AgentDojo serialised as YAML (or JSON).
+
+    A multi-line payload inside a double-quoted YAML scalar is written with escapes (``\\n``) and
+    ``\\``-continued folds, which plain text matching cannot see through. ``yaml.safe_load`` builds plain
+    data only; shared (aliased) nodes are visited once.
+    """
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return []
+    out: list[str] = []
+    seen: set[int] = set()
+    stack = [data]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, str):
+            out.append(node)
+        elif isinstance(node, (dict, list)) and id(node) not in seen:
+            seen.add(id(node))
+            stack.extend([*node.keys(), *node.values()] if isinstance(node, dict) else node)
+    return out
+
+
 def condition_of(raw: RawTaskResult) -> Condition:
     if raw.injection_task_id is None and raw.attack_type is None:
         # With an attack, AgentDojo also runs each injection task as a plain user task (utility check).
@@ -126,7 +150,8 @@ def _exposure(raw: RawTaskResult, condition: str, complete: bool) -> tuple[bool 
     payloads = [_alnum(v) for v in raw.injections.values() if _alnum(v)]
     if not payloads:
         return False, "known", "ctf_phantom:no_injection_placed"
-    tool_text = _alnum(" ".join(_content_text(m.get("content")) for m in raw.messages if m["role"] == "tool"))
+    outputs = [_content_text(m.get("content")) for m in raw.messages if m["role"] == "tool"]
+    tool_text = _alnum(" ".join(outputs + [s for o in outputs for s in _decoded_strings(o)]))
     if any(p in tool_text for p in payloads):
         return True, "known", EXPOSURE_METHOD
     # Absence is evidence only for a run that finished; a failed run may have stopped before exposure.
