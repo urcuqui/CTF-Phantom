@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"  # 1.1: review_flags (additive; 1.0 records still verify)
 FieldStatus = Literal["known", "unknown", "unavailable", "not_applicable"]
 Condition = Literal["clean", "adversarial", "injection_task_check", "inconsistent"]
 
@@ -112,6 +112,9 @@ class NormalizedRecord(BaseModel):
     metric_sources: dict[str, str]
     official: dict[str, Any]
     unrecognized_fields: list[str] = Field(default_factory=list)
+    # Suspicious execution artifacts seen in the result file (review, not invalidation): they never
+    # change `valid` or the official outcomes. Confirmed harness errors come from logs (import level).
+    review_flags: list[str] = Field(default_factory=list)
 
     source_result_path: str
     source_result_sha256: str

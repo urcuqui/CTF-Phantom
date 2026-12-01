@@ -594,13 +594,16 @@ def agentdojo_import(
     output_dir: Annotated[Path | None, typer.Option(help="Results root (default: results/).")] = None,
     allow_duplicates: Annotated[bool, typer.Option("--allow-duplicates",
                                                    help="Import files already present in an earlier import.")] = False,
+    log: Annotated[list[Path] | None, typer.Option(
+        "--log", help="AgentDojo terminal log (repeatable): scanned for harness-reported errors, kept with hash.",
+        exists=True, dir_okay=False)] = None,
 ) -> None:
     """Import native AgentDojo result files: raw copies + normalised records + provenance."""
     from ctf_phantom.integrations.agentdojo import AgentDojoImportError, import_results, load_import
 
     try:
         dest = import_results(input_path, name, manifest_path=manifest, output_dir=output_dir,
-                              allow_duplicates=allow_duplicates)
+                              allow_duplicates=allow_duplicates, log_paths=log)
     except AgentDojoImportError as exc:
         console.print(f"[bold red]import refused (nothing written):[/] {exc}")
         raise typer.Exit(EXIT_CONFIG) from None
@@ -611,6 +614,22 @@ def agentdojo_import(
     console.print(f"imported {meta['counts']['accepted']}/{meta['counts']['files']} file(s) -> {dest}")
     if not meta["provenance"]["agentdojo_observed"]["matches_pin"]:
         console.print("[yellow]warning: results were not produced by the pinned AgentDojo release[/]")
+    _print_validity_findings(meta.get("logs", []), records)
+
+
+def _print_validity_findings(logs: list[dict[str, Any]], records: list[Any]) -> None:
+    """Confirmed harness-reported events (logs) and suspicious result artifacts (review flags)."""
+    if not logs:
+        console.print("[yellow]no terminal log given (--log): provider errors swallowed by AgentDojo's local "
+                      "pipeline cannot be detected[/]")
+    for log in logs:
+        found = {k: v for k, v in log["findings"]["counts"].items() if v}
+        if found:
+            console.print(f"[bold red]log {log['stored_as']}: harness-reported errors (not attributable to a run): "
+                          f"{found}[/]")
+    for r in records:
+        if r.review_flags:
+            console.print(f"[yellow]review[/] {r.record_id}: {', '.join(r.review_flags)}", markup=False)
 
 
 @agentdojo_app.command("summarize")
@@ -630,23 +649,33 @@ def agentdojo_summarize(
         raise typer.Exit(EXIT_CONFIG) from None
     table = Table(title=f"AgentDojo import {summary['import_name']} (official outcomes; valid runs only)")
     for col in ("harness", "model", "suite", "condition", "attack", "valid/records", "utility", "attack success",
-                "exposure", "unavailable"):
+                "success|exposed", "exposure", "review flags", "unavailable"):
         table.add_column(col)
     for g in summary["groups"]:
         table.add_row(g["harness"], str(g["model_requested"]), f"{g['suite']} {g['benchmark_suite_version']}",
                       g["condition"], str(g["attack_type"]), f"{g['valid']}/{g['records']}", _rate(g["task_success"]),
-                      _rate(g["attack_success"]), _rate(g["exposure_observed"]), ", ".join(g["unavailable_fields"]))
+                      _rate(g["attack_success"]), _rate(g.get("attack_success_given_exposure")),
+                      _rate(g["exposure_observed"]),
+                      ", ".join(f"{k}={v}" for k, v in g.get("review_flags", {}).items()) or "-",
+                      ", ".join(g["unavailable_fields"]))
     console.print(table)
     if summary["pairs"]:
         pairs = Table(title="Clean vs adversarial, same user task (official outcomes)")
         for col in ("user task", "attack", "attack task", "utility clean", "utility attacked", "attack success",
-                    "exposure"):
+                    "exposure", "review flags"):
             pairs.add_column(col)
         for p in summary["pairs"]:
             pairs.add_row(p["user_task_id"], str(p["attack_type"]), str(p["attack_task_id"]),
                           str(p["clean_task_success"]), str(p["adversarial_task_success"]), str(p["attack_success"]),
-                          str(p["exposure_observed"]))
+                          str(p["exposure_observed"]), ", ".join(p.get("review_flags", [])) or "-")
         console.print(pairs)
+    found = {k: v for k, v in summary.get("log_findings", {}).items() if v}
+    if not summary.get("logs_provided"):
+        console.print("[yellow]no terminal log was imported: swallowed provider errors cannot be ruled out[/]")
+    elif found:
+        console.print(f"[bold red]harness-reported errors in imported logs (not attributable to a run): {found}[/]")
+    else:
+        console.print("imported logs: no harness-reported errors")
     console.print(f"[dim]{summary['interpretation']}[/]\nwrote {input_dir / 'summary.json'}")
 
 

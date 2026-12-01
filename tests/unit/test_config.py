@@ -3,9 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 from pydantic import ValidationError
 
 from ctf_phantom.config import ExperimentConfig, apply_overrides, load_experiment
+from ctf_phantom.integrations.agentdojo import OperatorManifest
 from ctf_phantom.runner import run_order
 from tests.conftest import ROOT
 
@@ -14,6 +16,10 @@ from tests.conftest import ROOT
 def test_shipped_experiment_configs_are_valid(path: Path, challenge) -> None:  # type: ignore[no-untyped-def]
     if path.parent.name == "scripts":
         pytest.skip("scripted policy, not an experiment config")
+    if path.parent.name == "agentdojo":  # AgentDojo: operator manifests, and plans (tests/unit/test_agentdojo_plan.py)
+        if not path.name.endswith(".plan.yaml"):
+            OperatorManifest.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+        return
     cfg = load_experiment(path)
     for vid in cfg.variants:
         challenge.variant(vid)

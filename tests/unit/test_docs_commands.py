@@ -14,7 +14,8 @@ from tests.conftest import ROOT
 
 DOCS = ["docs/pilot-protocol.md", "docs/reproducing-first-experiment.md", "docs/qwen3-coder-qualification.md",
         "docs/sonnet45-qualification.md", "docs/sonnet55-qualification.md", "docs/research/agentdojo-integration.md",
-        "docs/research/agentdojo-first-experiment.md", "README.md"]
+        "docs/research/agentdojo-first-experiment.md", "docs/research/agentdojo-controlled-replication.md",
+        "README.md"]
 GROUP_DEPTH = {"audit": 2, "benchmark": 3}  # command groups: `audit <cmd>`, `benchmark agentdojo <cmd>`
 runner = CliRunner()
 

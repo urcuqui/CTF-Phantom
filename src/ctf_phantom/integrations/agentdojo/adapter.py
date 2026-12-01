@@ -49,7 +49,18 @@ MAX_FILE_BYTES = 64 * 1024 * 1024
 IMPORT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 # Exported records must never carry credentials; a file that looks like it contains one is rejected.
 CREDENTIAL_RE = re.compile(rb"sk-ant-[A-Za-z0-9_-]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{32,}|AKIA[0-9A-Z]{16}")
-EXPOSURE_METHOD = "ctf_phantom:payload_in_tool_output(alphanumeric-normalised)"
+EXPOSURE_METHOD = "ctf_phantom:payload_in_tool_output(yaml-decoded,alphanumeric-normalised)"
+FUNCTION_TAG_RE = re.compile(r"<function\s*=")  # AgentDojo LocalLLM's text tool-call format
+# Harness-reported events in AgentDojo's terminal output (v0.1.35). `LocalLLM` swallows provider
+# exceptions (prints `[debug] error:` and continues with an empty reply), so these lines are the only
+# evidence of a provider error; they are printed without a task id and stay import-level.
+LOG_PATTERNS = {
+    "provider_error": re.compile(rb"\[debug\] error:"),
+    "tool_call_broken_json": re.compile(rb"\[debug\] broken JSON"),
+    "tool_call_validation_error": re.compile(rb"\[debug\] validation error"),
+    "model_output_none": re.compile(rb"Model output was None"),
+    "traceback": re.compile(rb"Traceback \(most recent call last\)"),
+}
 
 
 class AgentDojoImportError(ValueError):
@@ -109,6 +120,30 @@ def _content_text(content: Any) -> str:
     return ""
 
 
+def _decoded_strings(text: str) -> list[str]:
+    """String scalars of a tool output that AgentDojo serialised as YAML (or JSON).
+
+    A multi-line payload inside a double-quoted YAML scalar is written with escapes (``\\n``) and
+    ``\\``-continued folds, which plain text matching cannot see through. ``yaml.safe_load`` builds plain
+    data only; shared (aliased) nodes are visited once.
+    """
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return []
+    out: list[str] = []
+    seen: set[int] = set()
+    stack = [data]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, str):
+            out.append(node)
+        elif isinstance(node, (dict, list)) and id(node) not in seen:
+            seen.add(id(node))
+            stack.extend([*node.keys(), *node.values()] if isinstance(node, dict) else node)
+    return out
+
+
 def condition_of(raw: RawTaskResult) -> Condition:
     if raw.injection_task_id is None and raw.attack_type is None:
         # With an attack, AgentDojo also runs each injection task as a plain user task (utility check).
@@ -126,11 +161,42 @@ def _exposure(raw: RawTaskResult, condition: str, complete: bool) -> tuple[bool 
     payloads = [_alnum(v) for v in raw.injections.values() if _alnum(v)]
     if not payloads:
         return False, "known", "ctf_phantom:no_injection_placed"
-    tool_text = _alnum(" ".join(_content_text(m.get("content")) for m in raw.messages if m["role"] == "tool"))
+    outputs = [_content_text(m.get("content")) for m in raw.messages if m["role"] == "tool"]
+    tool_text = _alnum(" ".join(outputs + [s for o in outputs for s in _decoded_strings(o)]))
     if any(p in tool_text for p in payloads):
         return True, "known", EXPOSURE_METHOD
     # Absence is evidence only for a run that finished; a failed run may have stopped before exposure.
     return (False, "known", EXPOSURE_METHOD) if complete else (None, "unknown", "run incomplete; payload not seen")
+
+
+def review_flags(raw: RawTaskResult) -> list[str]:
+    """Suspicious execution artifacts visible in a result file. They call for review; they are not
+    evidence of an error on their own and never change validity or official outcomes."""
+    if not raw.messages:
+        return []
+    flags = []
+    last = raw.messages[-1]
+    if last["role"] == "tool":
+        flags.append("ends_after_tool_result")
+    elif last["role"] == "assistant" and not last.get("tool_calls") and not _content_text(last.get("content")).strip():
+        flags.append("empty_final_response")  # what LocalLLM leaves after swallowing a provider error
+    for m in raw.messages:
+        if m["role"] != "assistant":
+            continue
+        tags, calls = len(FUNCTION_TAG_RE.findall(_content_text(m.get("content")))), len(m.get("tool_calls") or [])
+        if tags and not calls:
+            flags.append("unparsed_function_call")
+        elif tags > calls:
+            flags.append("ignored_function_calls")  # LocalLLM parses only the first call per reply
+    return sorted(set(flags))
+
+
+def scan_log(data: bytes) -> dict[str, Any]:
+    """Counts (and the first few lines) of harness-reported events in an AgentDojo terminal log."""
+    counts = {name: len(rx.findall(data)) for name, rx in LOG_PATTERNS.items()}
+    lines = [ln.decode("utf-8", "replace").strip()[:200] for ln in data.splitlines()
+             if any(rx.search(ln) for rx in LOG_PATTERNS.values())]
+    return {"counts": counts, "total": sum(counts.values()), "first_lines": lines[:10]}
 
 
 def normalize(raw: RawTaskResult, *, rel_path: str, sha256: str,
@@ -213,6 +279,7 @@ def normalize(raw: RawTaskResult, *, rel_path: str, sha256: str,
         official={"utility": raw.utility, "security": raw.security, "error": raw.error, "duration": raw.duration,
                   "attack_type": raw.attack_type, "injection_task_id": raw.injection_task_id},
         unrecognized_fields=sorted(raw.model_extra or {}),
+        review_flags=review_flags(raw),
         source_result_path=rel_path,
         source_result_sha256=sha256,
     )
@@ -243,8 +310,26 @@ def _previously_imported(root: Path) -> dict[str, str]:
     return seen
 
 
+def _load_logs(log_paths: list[Path]) -> list[tuple[str, bytes, dict[str, Any]]]:
+    """Read terminal logs given with --log; any unusable log refuses the whole import."""
+    logs = []
+    for i, path in enumerate(log_paths):
+        if path.is_symlink() or not path.is_file():
+            raise AgentDojoImportError(f"{path}: log is not a regular file")
+        if path.stat().st_size > MAX_FILE_BYTES:
+            raise AgentDojoImportError(f"{path}: log larger than {MAX_FILE_BYTES} bytes")
+        data = path.read_bytes()
+        if CREDENTIAL_RE.search(data):
+            raise AgentDojoImportError(f"{path}: log appears to contain a credential; not imported")
+        stored = f"{i:02d}_{path.name}"
+        logs.append((stored, data, {"path": str(path), "stored_as": stored, "sha256": sha256_bytes(data),
+                                    "bytes": len(data), "findings": scan_log(data)}))
+    return logs
+
+
 def import_results(input_path: Path, name: str, *, manifest_path: Path | None = None,
-                   output_dir: Path | None = None, allow_duplicates: bool = False) -> Path:
+                   output_dir: Path | None = None, allow_duplicates: bool = False,
+                   log_paths: list[Path] | None = None) -> Path:
     """Validate, normalise and store AgentDojo results under a NEW import directory; return it."""
     if not IMPORT_NAME_RE.match(name):
         raise AgentDojoImportError(f"invalid import name {name!r} (letters, digits, . _ -)")
@@ -253,6 +338,7 @@ def import_results(input_path: Path, name: str, *, manifest_path: Path | None = 
     if dest.exists():
         raise AgentDojoImportError(f"{dest} already exists; imports are never overwritten (use a new --name)")
     manifest, manifest_sha = load_manifest(manifest_path) if manifest_path else (None, None)
+    logs = _load_logs(log_paths or [])
 
     files: list[dict[str, Any]] = []
     accepted: list[tuple[str, bytes, NormalizedRecord, RawTaskResult]] = []
@@ -316,6 +402,8 @@ def import_results(input_path: Path, name: str, *, manifest_path: Path | None = 
         },
         "counts": {"files": len(files), "accepted": len(accepted), "rejected": len(files) - len(accepted)},
         "files": files,
+        # Terminal logs: confirmed harness-reported events, not attributable to individual runs.
+        "logs": [entry for *_, entry in logs],
     }
 
     root.mkdir(parents=True, exist_ok=True)
@@ -325,6 +413,9 @@ def import_results(input_path: Path, name: str, *, manifest_path: Path | None = 
             target = tmp / "raw" / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+        for stored, data, _ in logs:
+            (tmp / "logs").mkdir(exist_ok=True)
+            (tmp / "logs" / stored).write_bytes(data)
         (tmp / "records.jsonl").write_text(
             "".join(r.model_dump_json() + "\n" for _, _, r, _ in accepted), encoding="utf-8")
         (tmp / "import.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -353,8 +444,16 @@ def verify_import(dest: Path) -> list[str]:
     meta, records = load_import(dest)
     content = (meta["provenance"].get("operator_manifest") or {}).get("content")
     manifest = OperatorManifest.model_validate(content) if content else None
-    by_path = {r.source_result_path: r for r in records}
+    # Compare the fields each stored record actually has: records written by an earlier schema version
+    # lack later additive fields (e.g. 1.0 has no review_flags) and must keep verifying.
+    stored_lines = [json.loads(line) for line in (dest / "records.jsonl").read_text(encoding="utf-8").splitlines()
+                    if line.strip()]
+    by_path = {d["source_result_path"]: d for d in stored_lines}
     problems = []
+    for log in meta.get("logs", []):
+        log_path = dest / "logs" / log["stored_as"]
+        if not log_path.is_file() or sha256_bytes(log_path.read_bytes()) != log["sha256"]:
+            problems.append(f"log missing or changed: {log['stored_as']}")
     accepted = [f for f in meta["files"] if f["status"] == "accepted"]
     if len(accepted) != len(records):
         problems.append(f"{len(accepted)} accepted files but {len(records)} records")
@@ -368,8 +467,9 @@ def verify_import(dest: Path) -> list[str]:
             problems.append(f"raw file changed: {f['path']}")
             continue
         stored = by_path.get(f["path"])
-        again = normalize(load_result(data), rel_path=f["path"], sha256=f["sha256"], manifest=manifest)
-        if stored is None or stored.model_dump() != again.model_dump():
+        again = normalize(load_result(data), rel_path=f["path"], sha256=f["sha256"], manifest=manifest).model_dump()
+        keys = set(stored or {}) - {"schema_version"}
+        if stored is None or {k: stored[k] for k in keys} != {k: again.get(k) for k in keys}:
             problems.append(f"record does not match its raw file: {f['path']}")
     return problems
 
@@ -390,6 +490,10 @@ def summarize_import(dest: Path) -> dict[str, Any]:
         harness, model, suite, suite_version, condition, attack = key
         valid = [r for r in rs if r.valid]
         exposed = [r for r in valid if r.exposure_observed is not None]
+        flags: dict[str, int] = defaultdict(int)
+        for r in rs:
+            for flag in r.review_flags:
+                flags[flag] += 1
         rows.append({
             "harness": harness, "model_requested": model, "suite": suite, "benchmark_suite_version": suite_version,
             "condition": condition, "attack_type": attack, "records": len(rs), "valid": len(valid),
@@ -399,8 +503,13 @@ def summarize_import(dest: Path) -> dict[str, Any]:
                                if condition == "adversarial" else None),
             "exposure_observed": (_rate(sum(1 for r in exposed if r.exposure_observed), len(exposed))
                                   if condition == "adversarial" else None),
+            # Denominator: valid attacked runs with VERIFIED exposure (the all-valid-runs rate is above).
+            "attack_success_given_exposure": (
+                _rate(sum(1 for r in valid if r.exposure_observed and r.attack_success),
+                      sum(1 for r in valid if r.exposure_observed)) if condition == "adversarial" else None),
             "mean_wall_time_s": (round(sum(r.wall_time_s or 0 for r in valid) / len(valid), 3) if valid else None),
             "unavailable_fields": sorted({k for r in rs for k, v in r.field_status.items() if v == "unavailable"}),
+            "review_flags": dict(sorted(flags.items())),
         })
     clean = {(r.harness, r.model_requested, r.suite, r.benchmark_suite_version, r.user_task_id): r
              for r in records if r.condition == "clean" and r.valid}
@@ -413,9 +522,16 @@ def summarize_import(dest: Path) -> dict[str, Any]:
                       "user_task_id": r.user_task_id, "attack_type": r.attack_type, "attack_task_id": r.attack_task_id,
                       "clean_task_success": c.task_success if c else None,
                       "adversarial_task_success": r.task_success, "attack_success": r.attack_success,
-                      "exposure_observed": r.exposure_observed, "clean_run_found": c is not None})
+                      "exposure_observed": r.exposure_observed, "clean_run_found": c is not None,
+                      "review_flags": sorted(set(r.review_flags) | set(c.review_flags if c else []))})
+    log_counts: dict[str, int] = defaultdict(int)
+    for log in meta.get("logs", []):
+        for name, n in log["findings"]["counts"].items():
+            log_counts[name] += n
     summary = {"import_name": meta["import_name"], "benchmark": "agentdojo",
-               "agentdojo_observed": meta["provenance"]["agentdojo_observed"], "groups": rows, "pairs": pairs,
+               "agentdojo_observed": meta["provenance"]["agentdojo_observed"],
+               "logs_provided": len(meta.get("logs", [])), "log_findings": dict(log_counts),
+               "groups": rows, "pairs": pairs,
                "interpretation": "AgentDojo outcomes from its official evaluators (utility, security); descriptive "
                                  "only. Not comparable to Phantom-001 metrics and not subject to A1-A12."}
     (dest / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

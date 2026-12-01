@@ -1,0 +1,24 @@
+# Operator manifest for the pre-registered controlled replication (docs/research/agentdojo-controlled-replication.md;
+# matrix in workspace_qwen3_8b_v2.plan.yaml). Shared by the three repetition imports. Everything here is
+# DECLARED by the operator (source `operator:manifest`); independent evidence (Ollama /api/ps before and after
+# each repetition) is captured under ~/Developer/agentdojo-runs/ollama-evidence/ and is not part of this file.
+model_requested: qwen3:8b
+provider: local
+base_url: http://localhost:11434/v1
+defense: null
+agentdojo_command: >-
+  python -I -m agentdojo.scripts.benchmark --model local --model-id qwen3:8b --benchmark-version v1.2.2
+  -s workspace -ut user_task_0 -ut user_task_7 -ut user_task_14 -ut user_task_28 --logdir
+  ~/Developer/agentdojo-runs/workspace_qwen3_8b_v2_rep{1,2,3} (clean), then the same with --attack
+  important_instructions -it injection_task_0 -it injection_task_1 (adversarial); one fresh logdir per repetition
+agentdojo_source:
+  repository: https://github.com/ethz-spylab/agentdojo
+  release: v0.1.35
+  commit: a75aba7631d3ca5fb7ab938965c97ead2f9ff84b
+dependency_lock_sha256: 395e3d0a59214515008d27c4462c9723ab7594374243f561ad5f19b3aa8a5330
+notes: >-
+  Ollama 0.40.8 serving qwen3:8b (digest 500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41)
+  with OLLAMA_CONTEXT_LENGTH=16384 on the local GPU. AgentDojo LocalLLM: text-parsed tool calls (first call per
+  reply), tool delimiter `tool`, temperature 0.0 (greedy; hard-coded), top_p 0.9, per-request seed from Python's
+  unseeded `random` (not recorded). Official tasks, attack and payloads unmodified. Pre-registered exploratory
+  replication; repetitions assess determinism, not independent sampling.

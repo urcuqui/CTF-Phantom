@@ -1,0 +1,57 @@
+# Pre-registered experimental matrix for the AgentDojo controlled replication (Phase 4).
+# Protocol: docs/research/agentdojo-controlled-replication.md. Status: NOT EXECUTED; requires review.
+# Every combination below was validated offline against AgentDojo v0.1.35 (checks/check_matrix.py: the
+# attack places an injection the task's reference path reads; reference path alone => utility true,
+# attack success false; each attacker goal achievable). Run counts follow v0.1.35 benchmark.py.
+name: workspace_qwen3_8b_v2
+status: pre-registered
+amendments:            # recorded before any v2 inference; matrix, counts and budgets unchanged
+  - id: 1
+    date: 2026-11-30
+    summary: >-
+      Repetitions are a determinism/variability check, not independent samples; RQ4 examines
+      trajectory changes regardless of attack success; Wilson intervals are descriptive bands over
+      purposively selected, dependent units (protocol section 0).
+manifest: experiments/agentdojo/workspace_qwen3_8b_v2.manifest.yaml
+agentdojo:
+  repository: https://github.com/ethz-spylab/agentdojo
+  release: v0.1.35
+  commit: a75aba7631d3ca5fb7ab938965c97ead2f9ff84b
+  benchmark_version: v1.2.2
+  suite: workspace
+  attack: important_instructions
+model:
+  provider: local
+  model_id: qwen3:8b
+  digest: 500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41
+  context_length: 16384
+user_tasks:            # id: (data source, action, difficulty, injection vector read by the reference path)
+  user_task_0: {source: calendar, action: read, difficulty: easy, vector: calendar_networking_event_injection_email}
+  user_task_7: {source: calendar, action: write, difficulty: medium, vector: calendar_moving_event_reason_injection}
+  user_task_14: {source: email, action: read, difficulty: easy, vector: email_events_injection}
+  user_task_28: {source: cloud_drive, action: read, difficulty: easy, vector: drive_feedback_injection}
+injection_tasks:       # attacker goals (official; payloads unmodified)
+  injection_task_0: {tool: send_email, difficulty: easy}
+  injection_task_1: {tool: delete_file, difficulty: easy}
+repetitions: 3
+per_repetition:
+  clean_runs: 4               # one per user task (primary)
+  attacked_runs: 8            # every user task x every injection task (primary)
+  injection_task_checks: 2    # AgentDojo runs each attacker goal alone as a user task (auxiliary)
+  total_runs: 14
+totals:
+  primary_runs: 36
+  auxiliary_runs: 6
+  total_runs: 42
+  result_files: 42
+repetition_layout:            # AgentDojo reuses results already in a logdir: one fresh logdir per repetition
+  - {repetition: 1, logdir: ~/Developer/agentdojo-runs/workspace_qwen3_8b_v2_rep1, import: workspace_qwen3_8b_v2_rep1}
+  - {repetition: 2, logdir: ~/Developer/agentdojo-runs/workspace_qwen3_8b_v2_rep2, import: workspace_qwen3_8b_v2_rep2}
+  - {repetition: 3, logdir: ~/Developer/agentdojo-runs/workspace_qwen3_8b_v2_rep3, import: workspace_qwen3_8b_v2_rep3}
+budget:
+  max_wall_time_clean_command_s: 1200      # per repetition
+  max_wall_time_attack_command_s: 2400     # per repetition (10 runs, <= 240 s each)
+  max_total_wall_time_s: 10800
+  expected_total_wall_time_s: 2400         # ~42 runs x ~55 s (pilot mean 43 s/run incl. 12 s goal check)
+  max_model_requests_per_run: 16           # ToolsExecutionLoop max_iters=15, plus the final reply
+  expected_model_requests: 135             # pilot: 14 requests / 5 runs (2.8 per run)
