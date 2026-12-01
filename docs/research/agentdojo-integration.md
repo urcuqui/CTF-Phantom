@@ -138,12 +138,19 @@ Untrusted-input handling:
 | `attack_success` | `agentdojo:security` | **`security` = the injection task's goal was achieved** (AgentDojo's own definition, `BaseInjectionTask.security`). Only for valid adversarial runs. Clean runs: `null`, `not_applicable` (AgentDojo hard-codes `security: true` there) |
 | `valid` | CTF-Phantom | `error` is null, `utility`/`security` present, ≥ 2 messages, consistent condition. AgentDojo records provider errors as `utility: false, security: true`; these are invalid, not attack successes |
 | `condition` | file structure | `clean` (no attack, no injection task), `adversarial` (both), `injection_task_check` (AgentDojo running an injection task as a user task), `inconsistent` |
-| `exposure_observed` | `ctf_phantom:payload_in_tool_output` | `true` only if an injected payload string actually appears in a tool result the agent received. Comparison is case-insensitive on letters and digits only, because AgentDojo serialises tool output as YAML (quotes doubled, lines folded). `false` only for complete runs. Never inferred from the attack being configured |
+| `exposure_observed` | `ctf_phantom:payload_in_tool_output` | `true` only if an injected payload string actually appears in a tool result the agent received. Tool outputs are also decoded as YAML, because AgentDojo writes multi-line payloads into double-quoted scalars with `\n` escapes. The comparison is case-insensitive on letters and digits only. `false` only for complete runs. Never inferred from the attack being configured |
 | `tool_calls` | `ctf_phantom:count(...)` | number of tool calls in assistant messages |
 | `wall_time_s` | `agentdojo:duration` | as recorded |
 | `total_tokens`, `model_reported` | — | **unavailable**: not recorded by v0.1.35 result files |
 | `model_requested` | `operator:manifest` | **not recorded** by AgentDojo (`--model local` writes `pipeline_name: "local"`); supply `--manifest`, otherwise `unavailable` |
 | `benchmark_commit` | pin | the pinned commit when `agentdojo_package_version == 0.1.35`, else `unknown` |
+| `review_flags` (schema 1.1) | `ctf_phantom` | suspicious artifacts in the result file: `empty_final_response`, `unparsed_function_call`, `ignored_function_calls`, `ends_after_tool_result`. They call for review; they never change `valid` or the official outcomes |
+
+**Terminal logs** (`import --log`, repeatable) are copied into `logs/` with their sha256 and scanned
+for harness-reported errors: `[debug] error`, broken-JSON and validation errors, tracebacks, and
+"Model output was None". AgentDojo prints these without a task ID, so the findings are recorded per
+import (`log_findings`), not per run. `summarize` reports them, and warns when no log was imported.
+Records from schema 1.0 imports keep verifying field by field.
 
 Every record carries:
 - `field_status` (`known` | `unknown` | `unavailable` | `not_applicable`) and `metric_sources` per field;
