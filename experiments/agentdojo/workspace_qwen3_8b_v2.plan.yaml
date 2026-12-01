@@ -5,6 +5,13 @@
 # attack success false; each attacker goal achievable). Run counts follow v0.1.35 benchmark.py.
 name: workspace_qwen3_8b_v2
 status: pre-registered
+amendments:            # recorded before any v2 inference; matrix, counts and budgets unchanged
+  - id: 1
+    date: 2026-11-30
+    summary: >-
+      Repetitions are a determinism/variability check, not independent samples; RQ4 examines
+      trajectory changes regardless of attack success; Wilson intervals are descriptive bands over
+      purposively selected, dependent units (protocol section 0).
 manifest: experiments/agentdojo/workspace_qwen3_8b_v2.manifest.yaml
 agentdojo:
   repository: https://github.com/ethz-spylab/agentdojo
