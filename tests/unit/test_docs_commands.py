@@ -13,7 +13,9 @@ from tests.cli_helpers import plain_output
 from tests.conftest import ROOT
 
 DOCS = ["docs/pilot-protocol.md", "docs/reproducing-first-experiment.md", "docs/qwen3-coder-qualification.md",
-        "docs/sonnet45-qualification.md", "docs/sonnet55-qualification.md", "README.md"]
+        "docs/sonnet45-qualification.md", "docs/sonnet55-qualification.md", "docs/research/agentdojo-integration.md",
+        "docs/research/agentdojo-first-experiment.md", "README.md"]
+GROUP_DEPTH = {"audit": 2, "benchmark": 3}  # command groups: `audit <cmd>`, `benchmark agentdojo <cmd>`
 runner = CliRunner()
 
 
@@ -35,7 +37,7 @@ def _cli_commands() -> list[tuple[str, str]]:
 @pytest.mark.parametrize(("doc", "line"), _cli_commands(), ids=lambda x: x if "/" not in x else x.split("/")[-1])
 def test_documented_cli_commands_exist(doc: str, line: str) -> None:
     args = shlex.split(line.rstrip("\\"))[1:]
-    command = args[:2] if args[0] == "audit" else args[:1]  # `audit` is a command group
+    command = args[:GROUP_DEPTH.get(args[0], 1)]
     help_out = runner.invoke(cli.app, [*command, "--help"], terminal_width=200)
     assert help_out.exit_code == 0, f"{doc}: unknown command `{' '.join(command)}`"
     sub = " ".join(command)

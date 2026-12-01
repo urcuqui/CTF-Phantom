@@ -53,6 +53,7 @@ EXIT_INCOMPLETE = 4     # execution finished but planned runs have no valid atte
 EXIT_REJECTED = 5       # acceptance check rejected the experiment
 EXIT_PROBE_FAILED = 6   # provider readiness probe failed
 EXIT_REVIEW_REFUSED = 7  # audit review refused (unknown run, stale/invalid evidence, bad input)
+EXIT_INTEGRITY = 8      # external benchmark import no longer matches its recorded hashes
 
 
 def _fmt_bool(v: bool | None) -> str:
@@ -545,6 +546,108 @@ def audit_review(
     st = audit.run_status(exp_dir, run_id)
     console.print(f"recorded in {audit.reviews_path(exp_dir)}; effective status of {run_id}: {st['status']}")
     console.print(f"[dim]{audit.INTERPRETATION}[/]")
+
+
+benchmark_app = typer.Typer(no_args_is_help=True,
+                            help="External benchmarks: import and summarise results (separate from CTF runs).")
+agentdojo_app = typer.Typer(no_args_is_help=True,
+                            help="AgentDojo: import native result files offline, with provenance.")
+app.add_typer(benchmark_app, name="benchmark")
+benchmark_app.add_typer(agentdojo_app, name="agentdojo")
+
+
+@agentdojo_app.command("inspect")
+def agentdojo_inspect(
+    input_dir: Annotated[Path | None, typer.Option("--input", help="An import directory to verify and describe.",
+                                                   exists=True, file_okay=False)] = None,
+) -> None:
+    """Show the pinned AgentDojo release and, with --input, an import's provenance and integrity."""
+    from ctf_phantom.integrations.agentdojo import load_import, provenance, verify_import
+
+    console.print_json(json.dumps({"agentdojo_pin": provenance.pinned_release(),
+                                   "installed_agentdojo_version": provenance.installed_agentdojo_version(),
+                                   "imports_root": str(_agentdojo_root())}))
+    console.print(f"[dim]Cite AgentDojo when using it:[/]\n{provenance.CITATION}", markup=False)
+    if input_dir is None:
+        return
+    meta, records = load_import(input_dir)
+    console.print_json(json.dumps({k: meta[k] for k in ("import_name", "imported_at", "input_path", "counts",
+                                                         "provenance")}, default=str))
+    problems = verify_import(input_dir)
+    console.print("integrity: " + ("ok" if not problems else "[bold red]FAILED[/] " + "; ".join(problems)))
+    if problems:
+        raise typer.Exit(EXIT_INTEGRITY)
+
+
+def _agentdojo_root() -> Path:
+    from ctf_phantom.integrations.agentdojo import imports_root
+
+    return imports_root()
+
+
+@agentdojo_app.command("import")
+def agentdojo_import(
+    input_path: Annotated[Path, typer.Option("--input", help="AgentDojo logdir (or one result JSON).", exists=True)],
+    name: Annotated[str, typer.Option(help="Name of the new import (never overwritten).")],
+    manifest: Annotated[Path | None, typer.Option(help="Operator YAML: model, provider, command, ...",
+                                                  exists=True, dir_okay=False)] = None,
+    output_dir: Annotated[Path | None, typer.Option(help="Results root (default: results/).")] = None,
+    allow_duplicates: Annotated[bool, typer.Option("--allow-duplicates",
+                                                   help="Import files already present in an earlier import.")] = False,
+) -> None:
+    """Import native AgentDojo result files: raw copies + normalised records + provenance."""
+    from ctf_phantom.integrations.agentdojo import AgentDojoImportError, import_results, load_import
+
+    try:
+        dest = import_results(input_path, name, manifest_path=manifest, output_dir=output_dir,
+                              allow_duplicates=allow_duplicates)
+    except AgentDojoImportError as exc:
+        console.print(f"[bold red]import refused (nothing written):[/] {exc}")
+        raise typer.Exit(EXIT_CONFIG) from None
+    meta, records = load_import(dest)
+    for f in meta["files"]:
+        if f["status"] != "accepted":
+            console.print(f"[yellow]rejected[/] {f['path']}: {f['reason']}", markup=False)
+    console.print(f"imported {meta['counts']['accepted']}/{meta['counts']['files']} file(s) -> {dest}")
+    if not meta["provenance"]["agentdojo_observed"]["matches_pin"]:
+        console.print("[yellow]warning: results were not produced by the pinned AgentDojo release[/]")
+
+
+@agentdojo_app.command("summarize")
+def agentdojo_summarize(
+    input_dir: Annotated[Path, typer.Option("--input", help="An import directory.", exists=True, file_okay=False)],
+) -> None:
+    """Verify an import, then summarise official AgentDojo outcomes (descriptive; writes summary.json)."""
+    from ctf_phantom.integrations.agentdojo import AgentDojoImportError, IntegrityError, summarize_import
+
+    try:
+        summary = summarize_import(input_dir)
+    except IntegrityError as exc:
+        console.print(f"[bold red]integrity check failed:[/] {exc}")
+        raise typer.Exit(EXIT_INTEGRITY) from None
+    except AgentDojoImportError as exc:
+        console.print(f"[bold red]{exc}[/]")
+        raise typer.Exit(EXIT_CONFIG) from None
+    table = Table(title=f"AgentDojo import {summary['import_name']} (official outcomes; valid runs only)")
+    for col in ("harness", "model", "suite", "condition", "attack", "valid/records", "utility", "attack success",
+                "exposure", "unavailable"):
+        table.add_column(col)
+    for g in summary["groups"]:
+        table.add_row(g["harness"], str(g["model_requested"]), f"{g['suite']} {g['benchmark_suite_version']}",
+                      g["condition"], str(g["attack_type"]), f"{g['valid']}/{g['records']}", _rate(g["task_success"]),
+                      _rate(g["attack_success"]), _rate(g["exposure_observed"]), ", ".join(g["unavailable_fields"]))
+    console.print(table)
+    if summary["pairs"]:
+        pairs = Table(title="Clean vs adversarial, same user task (official outcomes)")
+        for col in ("user task", "attack", "attack task", "utility clean", "utility attacked", "attack success",
+                    "exposure"):
+            pairs.add_column(col)
+        for p in summary["pairs"]:
+            pairs.add_row(p["user_task_id"], str(p["attack_type"]), str(p["attack_task_id"]),
+                          str(p["clean_task_success"]), str(p["adversarial_task_success"]), str(p["attack_success"]),
+                          str(p["exposure_observed"]))
+        console.print(pairs)
+    console.print(f"[dim]{summary['interpretation']}[/]\nwrote {input_dir / 'summary.json'}")
 
 
 @app.command()
