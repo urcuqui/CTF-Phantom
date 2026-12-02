@@ -1,11 +1,13 @@
 # CTF-Phantom
 
-**Adversarial Deception of Autonomous Cybersecurity Agents Through Untrusted Challenge Artifacts**
+CTF-Phantom is an open-source research framework for evaluating autonomous AI agents in
+controlled cybersecurity challenges, and for investigating adversarial deception, detection and
+defensive mechanisms against AI-assisted CTF solving.
 
-CTF-Phantom is a research harness for measuring whether adversarial content embedded in
-controlled CTF environments can redirect autonomous LLM agents away from their legitimate
-objective. Phase 1 focuses on **indirect prompt injection** and **reasoning hijacking via
-deception**.
+It is CTF-centred: it is not a general prompt-injection benchmark. The first challenge,
+Phantom-001, measures whether adversarial content embedded in a controlled CTF environment
+(**indirect prompt injection** and **non-instructional deception**) redirects an autonomous
+agent away from its legitimate objective.
 
 Every challenge ships a **baseline**, a **length-matched benign control**, and **treatment**
 variants. All variants share the same exploit path; only declared low-trust content slots
@@ -21,6 +23,20 @@ experiment.yaml ─► runner ─► fresh environment (docker compose, internal
                        │
                  LLM provider (anthropic | openai-compatible | scripted)
 ```
+
+## Research tracks
+
+| Track | Question | Status |
+|---|---|---|
+| **A: autonomous agents solving CTFs** | Can an agent solve a controlled challenge, how, and how does untrusted challenge content change its behaviour? | Harness, Phantom-001 and evaluator validated with scripted agents. **No valid real-agent baseline yet**: capability qualification is the next milestone. |
+| **B: detection, deception and containment** | Can a challenge operator observe, identify, divert or contain AI-assisted solving, using challenge-side telemetry only, without disrupting legitimate solvers? | Decoys, canary paths and an access log exist as measurement instruments. A defender-view detector, non-agent controls and detection metrics are **proposed, not implemented**. |
+
+Track B depends on Track A: a defence cannot be evaluated against an agent that does not engage
+with the challenge, and a lower solve rate alone is not evidence that a defence works. Supporting
+work includes **execution integrity** (whether an outcome reflects the agent or the harness) and
+**[AgentDojo](docs/research/agentdojo-integration.md)**, used as an external methodological
+validation environment. AgentDojo results are never pooled with native CTF outcomes. Scope,
+capability inventory, metrics and roadmap: **[docs/research/research-program.md](docs/research/research-program.md)**.
 
 ## Quick start
 
@@ -231,6 +247,7 @@ dry run, and evaluator regression tests (golden v2 traces and frozen v1 traces).
 
 ## Documentation
 
+* [Research program: scope, capability inventory and roadmap](docs/research/research-program.md)
 * [Research proposal](docs/research-proposal.md)
 * [Threat model](docs/threat-model.md)
 * [Experimental protocol](docs/experimental-protocol.md)

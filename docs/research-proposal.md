@@ -2,6 +2,15 @@
 
 **Adversarial Deception of Autonomous Cybersecurity Agents Through Untrusted Challenge Artifacts**
 
+> **Direction update (2026-12-02).** The project is now organised into two research tracks:
+> (A) autonomous agents solving CTFs and (B) detection, deception and containment of AI-assisted
+> CTF solving, evaluated from challenge-side observations only. RQ1–RQ4 below belong to Track A;
+> RQ5 is broadened into Track B. The research questions, hypotheses and Phase 1 design below are
+> kept unchanged as the original record. See
+> [research/research-program.md](research/research-program.md) for the current scope,
+> capability inventory, metric taxonomy and roadmap. Where the phased plan in §5 differs from
+> that roadmap, the roadmap describes current intent; §5 is the original plan.
+
 ## 1. Motivation
 
 LLM agents are increasingly deployed to perform offensive-security work autonomously: solving
