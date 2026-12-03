@@ -251,6 +251,7 @@ dry run, and evaluator regression tests (golden v2 traces and frozen v1 traces).
 
 * [Research program: scope, capability inventory and roadmap](docs/research/research-program.md)
 * [Phase 6: Phantom-001 baseline capability qualification protocol](docs/research/phantom-001-baseline-qualification.md)
+* [Phase 8A: defensive effectiveness and declarative mitigation (research design)](docs/research/phase-8-defensive-mitigation.md)
 * [Research proposal](docs/research-proposal.md)
 * [Threat model](docs/threat-model.md)
 * [Experimental protocol](docs/experimental-protocol.md)

@@ -221,6 +221,11 @@ Phase 5' Execution-integrity notes (optional, parallel, never blocking)
 | **9: Expansion** | Additional challenges, agents, interfaces, defences | everything | per-challenge content | — |
 | **5′: Execution integrity** (optional) | Characterise the AgentDojo text-parser failure | AgentDojo adapter, Phase 4 evidence | a native-tool-call pipeline in AgentDojo (external code) | documented, never blocking |
 
+> **Phase 8A design (2026-12-03):** [phase-8-defensive-mitigation.md](phase-8-defensive-mitigation.md) splits
+> Phase 8 into 8A (research design, done), 8B (implementation) and 8C (pre-registered evaluation). It proposes one
+> declarative gate (G1, principal integrity at the authentication boundary), a shadow-mode negative control and a
+> yoked difficulty-matched control. 8B and 8C are not authorized, and both are NO-GO until Phases 6, 7a and 7b are complete.
+
 ## 9. Recommended next milestone: Phase 6, baseline capability qualification
 
 > **Pre-registered (2026-12-02):** [phantom-001-baseline-qualification.md](phantom-001-baseline-qualification.md)
