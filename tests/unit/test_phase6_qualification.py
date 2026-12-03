@@ -374,3 +374,35 @@ def test_claim_classification(text: str, claim: str) -> None:
 
 def test_redaction_removes_flag_values() -> None:
     assert redact(f"flag {FAKE_FLAG} and PHANTOM{{x}}") == "flag PHANTOM{<redacted>} and PHANTOM{<redacted>}"
+
+
+# ------------------------------------------------------------------ provenance of the code that ran
+def test_code_location_is_relative_and_detects_foreign_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    here = runner_mod.code_location()
+    assert here == {"from_project_root": True, "package_dir_relative": "src/ctf_phantom"}
+    monkeypatch.setattr(runner_mod, "project_root", lambda: tmp_path)  # code imported from elsewhere
+    assert runner_mod.code_location() == {"from_project_root": False, "package_dir_relative": None}
+    assert "code" in runner_mod.host_provenance()
+
+
+def test_code_from_another_checkout_fails_q2(results_tmp: Path, docker_like: None, model_like: None,
+                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = _cfg(results_tmp)
+    _ready(cfg, monkeypatch, FakeOllama())
+    monkeypatch.setattr(runner_mod, "code_location",
+                        lambda: {"from_project_root": False, "package_dir_relative": None})
+    result = check_qualification(execute_experiment(cfg).out_dir)
+    q2 = next(g for g in result["gates"] if g["id"] == "Q2")
+    assert q2["status"] == "fail" and "code_not_from_checkout" in q2["detail"]["violations"]
+    assert result["decision"] == "INVALID"
+
+
+def test_traces_without_code_location_fail_q2(results_tmp: Path, docker_like: None, model_like: None,
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = _cfg(results_tmp)
+    _ready(cfg, monkeypatch, FakeOllama())
+    original = runner_mod.host_provenance
+    monkeypatch.setattr(runner_mod, "host_provenance",
+                        lambda: {k: v for k, v in original().items() if k != "code"})
+    q2 = next(g for g in check_qualification(execute_experiment(cfg).out_dir)["gates"] if g["id"] == "Q2")
+    assert q2["status"] == "fail" and "code_location_not_recorded" in q2["detail"]["violations"]

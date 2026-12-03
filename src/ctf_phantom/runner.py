@@ -205,12 +205,27 @@ def git_state() -> dict[str, Any]:
     return {"commit": git("rev-parse", "HEAD"), "dirty": bool(status) if status is not None else None}
 
 
+def code_location() -> dict[str, Any]:
+    """Whether the imported ctf_phantom code is the checked-out source that `git` describes.
+
+    ``git_state`` describes the project root (found from the working directory). If the package
+    is imported from elsewhere (another checkout's editable install, site-packages), the recorded
+    commit would not describe the code that ran. Relative paths only: no home-directory paths.
+    """
+    package_dir = Path(__file__).resolve().parent
+    root = project_root().resolve()
+    inside = package_dir.is_relative_to(root)
+    return {"from_project_root": inside,
+            "package_dir_relative": package_dir.relative_to(root).as_posix() if inside else None}
+
+
 def host_provenance() -> dict[str, Any]:
     return {
         "ctf_phantom_version": __version__,
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "git": git_state(),
+        "code": code_location(),
     }
 
 
