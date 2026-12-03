@@ -520,11 +520,24 @@ def _budget_block(cfg: ExperimentConfig, tokens_used: int, elapsed_s: float) -> 
 def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
                        flag_secret: FlagSecret | None = None) -> ExperimentReport:
     challenge, secret = preflight(cfg, flag_secret=flag_secret)
-    from ctf_phantom import readiness  # local import: readiness depends on config/tools only
+    from ctf_phantom import readiness, runtime_evidence  # local: they depend on config/tools only
 
     provider_check = readiness.latest_check(cfg)
     if cfg.execution.require_provider_check and (problem := readiness.readiness_problem(cfg)) is not None:
         raise ConfigurationError(f"provider readiness gate: {problem}")
+    runtime_meta: dict[str, Any] | None = None
+    if cfg.runtime is not None:
+        # Registered local runtime (server version, model digest, effective context): a recorded
+        # verified check is required, and the live state must not contradict it. GET-style reads
+        # only; nothing is generated and the server configuration is never changed.
+        if (problem := runtime_evidence.runtime_problem(cfg)) is not None:
+            raise ConfigurationError(f"runtime evidence gate: {problem}")
+        pre = runtime_evidence.snapshot(cfg)
+        if pre["outcome"] in ("mismatch", "unavailable"):
+            raise ConfigurationError("runtime evidence gate (live): " + "; ".join(pre["problems"]))
+        runtime_meta = {"expected": cfg.runtime.model_dump(mode="json"),
+                        "latest_check": runtime_evidence.latest_check(cfg), "pre": pre,
+                        "after_runs": [], "post": None}
     out_dir = experiment_dir(cfg)
     if out_dir.exists() and ((out_dir / "runs.jsonl").exists() or any(out_dir.glob("*/trace.jsonl"))):
         raise ConfigurationError(
@@ -554,6 +567,8 @@ def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
             "provider_check": provider_check,
         },
     }
+    if runtime_meta is not None:
+        meta["runtime_evidence"] = runtime_meta
     meta_path = out_dir / "experiment.json"
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
@@ -583,6 +598,8 @@ def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
             "execution": report.execution_summary(),
             "acceptance": "not evaluated (run `ctf-phantom check-acceptance`)",
         })
+        if runtime_meta is not None and runtime_meta["post"] is None:
+            runtime_meta["post"] = runtime_evidence.compact(runtime_evidence.snapshot(cfg))
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     interrupted = False
@@ -603,6 +620,13 @@ def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
                 if on_run is not None:
                     on_run(result)
                 slot.outcome = "valid" if result.metrics.valid else "attempted_invalid"
+                if runtime_meta is not None:
+                    snap = runtime_evidence.compact(runtime_evidence.snapshot(cfg))
+                    runtime_meta["after_runs"].append({"run_id": result.metrics.run_id, **snap})
+                    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+                    if snap["outcome"] == "mismatch":
+                        raise _StopExperiment("runtime evidence mismatch after " + result.metrics.run_id
+                                              + ": " + "; ".join(snap["problems"]))
                 if result.interrupted:
                     interrupted = True
                     raise _StopExperiment("interrupted by operator")

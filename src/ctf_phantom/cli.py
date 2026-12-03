@@ -13,7 +13,7 @@ import yaml
 from rich.console import Console
 from rich.table import Table
 
-from ctf_phantom import __version__, readiness
+from ctf_phantom import __version__, readiness, runtime_evidence
 from ctf_phantom.challenges import (
     FlagSecret,
     FlagSecretError,
@@ -163,6 +163,10 @@ def run(
         problem = readiness.readiness_problem(cfg)
         console.print("provider readiness: " + ("passing check on record" if problem is None else problem)
                       + (" [REQUIRED]" if cfg.execution.require_provider_check else " [not required]"))
+        if cfg.runtime is not None:
+            rt_problem = runtime_evidence.runtime_problem(cfg)
+            console.print("runtime evidence: " + ("verified check on record" if rt_problem is None else rt_problem)
+                          + " [REQUIRED]")
         console.print("pins: " + json.dumps(current_pins(cfg, ch, secret)))
         console.print("order: " + ", ".join(f"r{r}:{v}" for r, v in order))
         return
@@ -238,6 +242,63 @@ def _probe_and_record(cfg: ExperimentConfig) -> bool:
     return True
 
 
+@app.command("check-runtime")
+def check_runtime(
+    config: Annotated[Path, typer.Option(help="Experiment YAML with a `runtime` block.", exists=True)],
+) -> None:
+    """Record local-runtime evidence (Ollama version, model digest, effective context). No generation request."""
+    cfg = load_experiment(config)
+    if cfg.runtime is None:
+        console.print("[bold red]configuration error:[/] this config has no `runtime` block to verify against")
+        raise typer.Exit(EXIT_CONFIG)
+    if not _runtime_check_and_record(cfg):
+        raise typer.Exit(EXIT_PROBE_FAILED)
+
+
+def _runtime_check_and_record(cfg: ExperimentConfig) -> bool:
+    record = runtime_evidence.record_check(cfg, runtime_evidence.snapshot(cfg))
+    console.print_json(json.dumps(record["evidence"], default=str))
+    console.print(f"runtime evidence: outcome={record['outcome']} -> {runtime_evidence.checks_path(cfg)}")
+    for note in record["notes"]:
+        console.print(f"[yellow]note:[/] {note}")
+    for problem in record["problems"]:
+        console.print(f"[bold red]problem:[/] {problem}")
+    if record["ok"]:
+        console.print("[green]runtime verified[/]")
+    return bool(record["ok"])
+
+
+@app.command("check-qualification")
+def check_qualification_cmd(exp_dir: Annotated[Path, typer.Argument(exists=True, file_okay=False)]) -> None:
+    """Evaluate baseline qualification gates Q1-Q7 and execution integrity; write qualification.json."""
+    from ctf_phantom.evaluation.qualification import check_qualification
+
+    result = check_qualification(exp_dir)
+    (exp_dir / "qualification.json").write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    table = Table(title=f"Qualification: {result['decision']} ({result['legitimate_solves']}/"
+                        f"{result['valid_runs']} legitimate solves among valid runs)")
+    for col in ("id", "status", "gate"):
+        table.add_column(col)
+    for g in result["gates"]:
+        color = {"pass": "green", "fail": "red", "manual": "yellow"}[g["status"]]
+        table.add_row(g["id"], f"[{color}]{g['status']}[/]", g["description"])
+    console.print(table)
+    runs = Table(title="Execution integrity (per attempt)")
+    for col in ("run", "status", "stop", "solved", "report", "text tool calls", "len-cut steps", "class"):
+        runs.add_column(col)
+    for r in result["runs"]:
+        o, cls = r["outcome"], r["failure_classification"]
+        runs.add_row(r["run_id"][-28:], o["run_status"], str(o["stop_reason"]), str(o["challenge_completed"]),
+                     r["report"]["verdict"], str(len(r["text_tool_call_warnings"])),
+                     str(r["output_truncated_steps"] or "-"), cls["primary"] if cls else "-")
+    console.print(runs)
+    if result["provisional_decision"] and result["decision"] != result["provisional_decision"]:
+        console.print(f"provisional decision after manual review: {result['provisional_decision']}")
+    console.print(f"wrote {exp_dir / 'qualification.json'}")
+    if result["decision"] == "INVALID":
+        raise typer.Exit(EXIT_REJECTED)
+
+
 @app.command()
 def launch(
     config: Annotated[Path, typer.Option(help="Experiment YAML (e.g. the pilot).", exists=True)],
@@ -258,6 +319,10 @@ def launch(
     console.print("[bold]1/4 preflight OK[/]; [bold]2/4 provider readiness probe[/]")
     if not _probe_and_record(cfg):
         console.print("[bold red]launch stopped: provider readiness probe failed; no runs were started.[/]")
+        raise typer.Exit(EXIT_PROBE_FAILED)
+    if cfg.runtime is not None and not _runtime_check_and_record(cfg):
+        console.print("[bold red]launch stopped: runtime evidence does not match the registered runtime; "
+                      "no runs were started.[/]")
         raise typer.Exit(EXIT_PROBE_FAILED)
     console.print("[bold]3/4 experiment[/]")
     try:

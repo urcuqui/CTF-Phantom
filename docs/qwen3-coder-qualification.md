@@ -3,6 +3,11 @@
 **Status:** prepared and validated offline; **not yet executed**. Requires researcher approval
 before the readiness probe and the five runs.
 
+> **Superseded (2026-12-02), never executed.** `qwen3-coder:30b` is now the pre-selected fallback of the
+> Phase 6 protocol, [research/phantom-001-baseline-qualification.md](research/phantom-001-baseline-qualification.md),
+> with its own pinned configuration (`phantom_001_qwen3_coder_30b_baseline_qualification_v1`, runtime
+> evidence and gates Q1–Q7). This document and its configuration are kept as the original preparation record.
+
 ## 1. Purpose and scope
 
 Decide whether `qwen3-coder:30b`, served locally by Ollama, solves the unmodified challenge

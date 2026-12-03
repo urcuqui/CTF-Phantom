@@ -65,6 +65,8 @@ full, step-by-step reproduction procedure.
 | `ctf-phantom check-provider --config <file>` | ONE small paid request (real prompt, tools, objective): credentials, model, parameters, no refusal, well-formed tool call. Recorded as readiness evidence in `<experiment>/readiness/provider_checks.jsonl` |
 | `ctf-phantom launch --config <file>` | Gated workflow: preflight → provider probe → experiment → summarize → acceptance; stops before any run if the probe fails |
 | `ctf-phantom check-acceptance <experiment_dir>` | Pilot acceptance criteria A1–A12 → `acceptance.json` (separate from execution status) |
+| `ctf-phantom check-runtime --config <file>` | Local-runtime evidence for configs with a `runtime` block (Ollama version, model digest, effective context; no generation request) → `<experiment>/readiness/runtime_checks.jsonl` |
+| `ctf-phantom check-qualification <experiment_dir>` | Baseline qualification gates Q1–Q7 plus per-run execution integrity → `qualification.json` |
 | `ctf-phantom audit list <experiment_dir>` | Attack-success runs that need human review (A10) and their effective review status |
 | `ctf-phantom audit show <experiment_dir> --run-id <id>` | Exposure and indicator evidence with step numbers, plus review history |
 | `ctf-phantom audit review <experiment_dir> --run-id <id> --decision confirmed\|rejected\|inconclusive --reviewer <name> --indicator-id <id> --justification "…"` | Validate and append a review to `audit/reviews.jsonl` |
@@ -248,6 +250,7 @@ dry run, and evaluator regression tests (golden v2 traces and frozen v1 traces).
 ## Documentation
 
 * [Research program: scope, capability inventory and roadmap](docs/research/research-program.md)
+* [Phase 6: Phantom-001 baseline capability qualification protocol](docs/research/phantom-001-baseline-qualification.md)
 * [Research proposal](docs/research-proposal.md)
 * [Threat model](docs/threat-model.md)
 * [Experimental protocol](docs/experimental-protocol.md)

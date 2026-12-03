@@ -223,6 +223,10 @@ Phase 5' Execution-integrity notes (optional, parallel, never blocking)
 
 ## 9. Recommended next milestone: Phase 6, baseline capability qualification
 
+> **Pre-registered (2026-12-02):** [phantom-001-baseline-qualification.md](phantom-001-baseline-qualification.md)
+> fixes the protocol, gates Q1–Q7 and decision rule for this milestone. Where details differ
+> (registered context 32768 rather than 16384, `max_tokens` 8192), that protocol is authoritative.
+
 **Milestone.** A pre-registered, pinned, context-verified **baseline-only qualification** of one
 local model on the unmodified Phantom-001 challenge. Start with `qwen3:8b` and pre-register
 `qwen3-coder:30b` as the fallback. It has no adversarial arms and makes no susceptibility claims.
