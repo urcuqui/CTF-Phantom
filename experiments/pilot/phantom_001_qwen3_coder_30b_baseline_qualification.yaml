@@ -60,7 +60,7 @@ execution:
 runtime:
   ollama:
     server_version: 0.40.19
-    model_digest: null        # pin before activation (see header); the runtime gate refuses until then
+    model_digest: 06c1097efce0431c2045fe7b2e5108366e43bee1b4603a7aded8f21689e90bca
     context_length: 32768
   check_max_age_hours: 24
 
