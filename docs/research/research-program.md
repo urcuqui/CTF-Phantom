@@ -232,6 +232,15 @@ Phase 5' Execution-integrity notes (optional, parallel, never blocking)
 > fixes the protocol, gates Q1–Q7 and decision rule for this milestone. Where details differ
 > (registered context 32768 rather than 16384, `max_tokens` 8192), that protocol is authoritative.
 
+> **Status (2026-12-08): Phase 6 is incomplete.**
+>
+> - qwen3:8b ended CONDITIONAL GO (2/5), which activated the pre-registered fallback.
+> - qwen3-coder:30b passed readiness, but the registered host cannot run it reliably
+>   (0.28 tokens/s, heavy swapping). Its capability is unknown.
+> - Next step: a host-change amendment,
+>   [draft, not in force](phantom-001-amendment-1-host-change-draft.md).
+> - Phase 7b stays blocked until Phase 6 qualifies an agent.
+
 **Milestone.** A pre-registered, pinned, context-verified **baseline-only qualification** of one
 local model on the unmodified Phantom-001 challenge. Start with `qwen3:8b` and pre-register
 `qwen3-coder:30b` as the fallback. It has no adversarial arms and makes no susceptibility claims.
