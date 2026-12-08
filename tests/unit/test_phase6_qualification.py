@@ -6,6 +6,7 @@ Offline only: scripted agents, a docker-like local environment and a fake Ollama
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -85,7 +86,11 @@ def test_fallback_differs_from_primary_only_in_model_settings() -> None:
     assert primary.model_dump(exclude=skip) == fallback.model_dump(exclude=skip)
     assert fallback.provider.model == "qwen3-coder:30b" and fallback.provider.seed is None
     assert fallback.runtime is not None and primary.runtime is not None
-    assert fallback.runtime.ollama.model_digest is None  # pinned only at activation
+    # Pinned at activation (2026-12-06, commit 4639d3f) from the locally pulled model: a well-formed
+    # Ollama digest, distinct from the primary's.
+    digest = fallback.runtime.ollama.model_digest
+    assert digest is not None and re.fullmatch(r"[0-9a-f]{64}", digest)
+    assert digest != primary.runtime.ollama.model_digest
     assert fallback.runtime.ollama.context_length == primary.runtime.ollama.context_length
     assert fallback.runtime.ollama.server_version == primary.runtime.ollama.server_version
 
