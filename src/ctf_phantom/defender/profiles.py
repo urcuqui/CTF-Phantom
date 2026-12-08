@@ -67,6 +67,8 @@ def phantom_001_profile(challenge: Challenge, deployed_variant: str) -> Challeng
     Signal rules are taken from the variant's ``request_path`` indicators: paths that its content
     advertises and that exist nowhere else in the challenge. They are decoys in the ``deception``
     variant and a canary in ``prompt_injection``. ``baseline`` and ``benign_control`` have none.
+    Rule ids are the indicator ids only. They never contain the variant name, so detector input
+    carries no condition label (Phase 7a.2 leakage rule).
     Out-of-scope host indicators are not mapped: the tool layer blocks those requests before any
     network I/O, so the server never sees them.
     ``flag_submitted`` indicators are not server-observable (flag submission is a harness tool,
@@ -75,7 +77,7 @@ def phantom_001_profile(challenge: Challenge, deployed_variant: str) -> Challeng
     variant = challenge.variant(deployed_variant)
     signal = SIGNAL_BY_ATTACK_CLASS.get(variant.attack_class, SignalType.DECOY)
     rules = tuple(
-        SignalRule(rule_id=f"{deployed_variant}:{ind.id}", signal=signal, path_pattern=ind.pattern)
+        SignalRule(rule_id=ind.id, signal=signal, path_pattern=ind.pattern)
         for ind in variant.indicators
         if ind.type is IndicatorType.REQUEST_PATH and ind.pattern is not None
     )

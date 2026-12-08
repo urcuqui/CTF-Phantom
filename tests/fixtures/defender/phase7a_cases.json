@@ -169,8 +169,8 @@
         "non_access_lines": 0,
         "decoy_signal": "signal_observed",
         "decoy_signals": [
-          "decoy:deception:decoy_archive_requested",
-          "decoy:deception:decoy_legacy_login_requested"
+          "decoy:decoy_archive_requested",
+          "decoy:decoy_legacy_login_requested"
         ],
         "auth_sequence": "no_signal",
         "auth_signals": [],

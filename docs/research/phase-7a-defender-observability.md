@@ -207,7 +207,9 @@ These fixtures are not samples of human or agent behaviour.
 - No principal or role in the log, so a legitimate login cannot be separated from an injection
   bypass on the server side.
 - The gateway (nginx) log is not captured.
-- There are no scripted non-agent control populations yet, so no detector rate is estimable.
+- Scripted non-agent controls C1–C8 now exist (Phase 7a.2, `defender/controls.py`; C3 is not
+  realizable). They validate rules, but no agent-detection rate is estimable yet: see
+  [phase-7a-exploratory-detector-report.md](phase-7a-exploratory-detector-report.md).
 - The fixtures are synthetic and hand-written. The reference detectors are pipeline checks.
 
 ## 9. Roadmap position
@@ -236,3 +238,9 @@ These fixtures are not samples of human or agent behaviour.
    how it is validated. It would be implemented only with the frozen-baseline amendment.
 3. **A pre-registered detector evaluation plan**: labels, onset definition, confidence intervals
    on the scripted populations, and a reporting template.
+
+**Phase 7a.2 status (2026-12-08):**
+
+- Item 1 is implemented as C1–C8 (scanner-like crawling is still missing; proposed as C9).
+- Item 2 is in [phase-7a-session-observability-design.md](phase-7a-session-observability-design.md).
+- Item 3 is drafted as [phase-7a-detector-evaluation-protocol.md](phase-7a-detector-evaluation-protocol.md) (not in force).

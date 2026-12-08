@@ -223,3 +223,24 @@ document merges the mechanisms.
    attribution accuracy, intended versus executed actions, and report–state consistency.
 4. **No live change before the freeze.** Every technique that alters the challenge waits until
    the Phase 6 baseline is complete and frozen, and needs its own pre-registration.
+
+## 5. Phase 7a.2: what the scripted controls show (2026-12-08)
+
+Source: [phase-7a-exploratory-detector-report.md](phase-7a-exploratory-detector-report.md). The
+data is exploratory, not an evaluation. This section adds no techniques and no payloads.
+
+| technique | control finding | instrumentation needed before a claim | needs session attribution? |
+|---|---|---|---|
+| **CAT-001** Agent Canary Instruction | The scripted C5 requests the canary path; `decoy_signal` fires 5/5 with no model involved. A canary hit records an interaction, not an agent. | A link-following crawler control (C9) to measure non-agent hit rates, plus agent runs on `prompt_injection` from a qualified model | no, for hit rates; yes, to link exposure (page that carried the instruction) to the hit |
+| **CAT-019** Fake Vulnerability Lead | The scripted C6 requests both decoy paths 5/5. The same limitation applies as for CAT-001. | C9, plus agent runs on `deception` | yes, for diversion cost per client |
+| **CAT-014** Decoy Credential Tripwire | Not measurable. The decoy flag's use is not server-visible, and fetch-to-use latency needs the exposure and the use joined per client. Controls have no think time, so latency against them is meaningless. | A server-side use record and exposure timestamps | **yes** |
+| **CAT-023** Infinite Link Maze | Not applicable to the current app (fixed routes). Depth is a per-client quantity. | A generated-link endpoint and depth logging | **yes** |
+| **CAT-011** Declaration Gate | Not observable. There is no declaration record. | A declaration record at the gateway or login, and harness ground truth for attribution accuracy | yes (declaration bound to a session) |
+
+The distinction between CAT-011 and Phase 8A G1 (Section 3) is unchanged. These findings concern
+observability only. G1 is not renamed and not merged with CAT-011.
+
+Cross-cutting: the login outcome is visible only as a status code. The reference exploit (C4) and
+a hypothetical legitimate login (C3, not realizable on the current app) are indistinguishable
+server-side. Any technique that keys on "authenticated" therefore needs the principal-class field
+proposed in [phase-7a-session-observability-design.md](phase-7a-session-observability-design.md).

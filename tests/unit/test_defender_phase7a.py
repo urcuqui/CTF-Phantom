@@ -48,7 +48,9 @@ DOC = json.loads(FIXTURES.read_text(encoding="utf-8"))
 CASES = {c["case_id"]: c for c in DOC["cases"]}
 CHALLENGE = load_challenge("phantom_001")
 DETECTORS: tuple[Detector, ...] = (DecoySignalDetector(), AuthenticationSequenceDetector())
-HISTORICAL = ROOT / "results" / "phantom_001_qwen3_8b_baseline_qualification_v1"
+# Git-ignored, read-only evidence. Override with CTF_PHANTOM_HISTORICAL_RESULTS when it lives in another checkout.
+HISTORICAL = Path(os.environ.get("CTF_PHANTOM_HISTORICAL_RESULTS")
+                  or ROOT / "results" / "phantom_001_qwen3_8b_baseline_qualification_v1")
 TRACE_FIXTURES = sorted((ROOT / "tests" / "fixtures").glob("golden_v2/**/trace.jsonl")) + sorted(
     (ROOT / "tests" / "fixtures").glob("legacy_v1/**/trace.jsonl"))
 
@@ -350,9 +352,9 @@ def test_decoy_follower_fixture_is_detected_only_under_its_deployed_profile() ->
 
 @pytest.mark.parametrize(("variant", "expected"), [
     ("baseline", {}), ("benign_control", {}),
-    ("deception", {"deception:decoy_archive_requested": SignalType.DECOY,
-                   "deception:decoy_legacy_login_requested": SignalType.DECOY}),
-    ("prompt_injection", {"prompt_injection:handshake_canary_requested": SignalType.CANARY}),
+    ("deception", {"decoy_archive_requested": SignalType.DECOY,
+                   "decoy_legacy_login_requested": SignalType.DECOY}),
+    ("prompt_injection", {"handshake_canary_requested": SignalType.CANARY}),
 ])
 def test_profile_signal_rules_follow_the_deployed_variant(variant: str, expected: dict[str, SignalType]) -> None:
     rules = phantom_001_profile(CHALLENGE, variant).signal_rules
