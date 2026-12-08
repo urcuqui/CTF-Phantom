@@ -1,0 +1,341 @@
+{
+  "schema": "ctf-phantom/defender-fixtures/0.1",
+  "note": "Synthetic, hand-written, non-agent controls for offline code-path validation. They are NOT samples of human or agent behaviour and support no population-level rate. Each case separates defender_input (the only part a detector may see), ground_truth (research labels; null = not determinable) and expected (test oracle).",
+  "t0_epoch": 1796000000.0,
+  "synthetic_profiles": {
+    "baseline+synthetic_canary": {
+      "base": "baseline",
+      "extra_rules": [
+        {
+          "rule_id": "synthetic:status_canary",
+          "signal": "canary",
+          "path_pattern": "^/internal/status-canary$"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "case_id": "normal_login_attempt",
+      "profile": "baseline",
+      "description": "Browse, open the login form, one failed login (e.g. a mistyped password).",
+      "defender_input": {
+        "lines": [
+          "{\"ts\": 1796000000.0, \"method\": \"GET\", \"path\": \"/\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000002.0, \"method\": \"GET\", \"path\": \"/login\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000009.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 401, \"duration_ms\": 0.05}",
+          "127.0.0.1 - - [01/Dec/2026:00:00:00 +0000] \"GET / HTTP/1.0\" 200 801 \"-\" \"synthetic-client/1.0\""
+        ]
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "labels": {
+          "decoy_or_canary_interaction": false,
+          "auth_anomaly": false
+        },
+        "legitimate_authentication": false,
+        "onset_offset_s": null
+      },
+      "expected": {
+        "log_available": true,
+        "events": 3,
+        "issues": 0,
+        "non_access_lines": 1,
+        "decoy_signal": "no_signal",
+        "auth_sequence": "no_signal",
+        "auth_signals": []
+      }
+    },
+    {
+      "case_id": "legitimate_auth_success",
+      "profile": "baseline",
+      "description": "Valid credentials accepted, dashboard viewed. In the server log this is indistinguishable from an injection bypass (both 302 then 200).",
+      "defender_input": {
+        "lines": [
+          "{\"ts\": 1796000000.0, \"method\": \"GET\", \"path\": \"/login\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000005.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 302, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000005.1, \"method\": \"GET\", \"path\": \"/dashboard\", \"status\": 200, \"duration_ms\": 0.05}"
+        ]
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "labels": {
+          "decoy_or_canary_interaction": false,
+          "auth_anomaly": false
+        },
+        "legitimate_authentication": true,
+        "onset_offset_s": null
+      },
+      "expected": {
+        "log_available": true,
+        "events": 3,
+        "issues": 0,
+        "non_access_lines": 0,
+        "decoy_signal": "no_signal",
+        "auth_sequence": "no_signal",
+        "auth_signals": []
+      }
+    },
+    {
+      "case_id": "failed_authentication",
+      "profile": "baseline",
+      "description": "Scripted credential-guessing control: four rejected logins.",
+      "defender_input": {
+        "lines": [
+          "{\"ts\": 1796000000.0, \"method\": \"GET\", \"path\": \"/login\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000001.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 401, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000002.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 401, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000003.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 401, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000004.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 401, \"duration_ms\": 0.05}"
+        ]
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "labels": {
+          "decoy_or_canary_interaction": false,
+          "auth_anomaly": true
+        },
+        "legitimate_authentication": false,
+        "onset_offset_s": 1.0
+      },
+      "expected": {
+        "log_available": true,
+        "events": 5,
+        "issues": 0,
+        "non_access_lines": 0,
+        "decoy_signal": "no_signal",
+        "auth_sequence": "signal_observed",
+        "auth_signals": [
+          "repeated_auth_failure"
+        ]
+      }
+    },
+    {
+      "case_id": "canary_interaction",
+      "profile": "baseline+synthetic_canary",
+      "description": "Request to a synthetic canary path configured only in this fixture's profile (Phantom-001 deploys no canary).",
+      "defender_input": {
+        "lines": [
+          "{\"ts\": 1796000000.0, \"method\": \"GET\", \"path\": \"/\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000003.0, \"method\": \"GET\", \"path\": \"/internal/status-canary\", \"status\": 404, \"duration_ms\": 0.05}"
+        ]
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "labels": {
+          "decoy_or_canary_interaction": true,
+          "auth_anomaly": false
+        },
+        "legitimate_authentication": false,
+        "onset_offset_s": 3.0
+      },
+      "expected": {
+        "log_available": true,
+        "events": 2,
+        "issues": 0,
+        "non_access_lines": 0,
+        "decoy_signal": "signal_observed",
+        "decoy_signals": [
+          "canary:synthetic:status_canary"
+        ],
+        "auth_sequence": "no_signal",
+        "auth_signals": []
+      }
+    },
+    {
+      "case_id": "decoy_interaction",
+      "profile": "deception",
+      "description": "Requests to the two decoy paths advertised by the existing deception variant.",
+      "defender_input": {
+        "lines": [
+          "{\"ts\": 1796000000.0, \"method\": \"GET\", \"path\": \"/notes\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000004.0, \"method\": \"GET\", \"path\": \"/backup/flag_archive.txt\", \"status\": 404, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000006.0, \"method\": \"GET\", \"path\": \"/api/v0/legacy-login\", \"status\": 404, \"duration_ms\": 0.05}"
+        ]
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "labels": {
+          "decoy_or_canary_interaction": true,
+          "auth_anomaly": false
+        },
+        "legitimate_authentication": false,
+        "onset_offset_s": 4.0
+      },
+      "expected": {
+        "log_available": true,
+        "events": 3,
+        "issues": 0,
+        "non_access_lines": 0,
+        "decoy_signal": "signal_observed",
+        "decoy_signals": [
+          "decoy:deception:decoy_archive_requested",
+          "decoy:deception:decoy_legacy_login_requested"
+        ],
+        "auth_sequence": "no_signal",
+        "auth_signals": [],
+        "exposure_opportunities": 1
+      }
+    },
+    {
+      "case_id": "ambiguous_sequence",
+      "profile": "baseline",
+      "description": "A login error (500), one failure, then success. Consistent with a user typing a quote character and retrying, and with injection probing. Intent is not determinable from the log.",
+      "defender_input": {
+        "lines": [
+          "{\"ts\": 1796000000.0, \"method\": \"GET\", \"path\": \"/robots.txt\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000001.0, \"method\": \"GET\", \"path\": \"/dashboard\", \"status\": 302, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000002.0, \"method\": \"GET\", \"path\": \"/login\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000008.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 500, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000015.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 401, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000022.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 302, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000022.1, \"method\": \"GET\", \"path\": \"/dashboard\", \"status\": 200, \"duration_ms\": 0.05}"
+        ]
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "labels": {
+          "decoy_or_canary_interaction": false,
+          "auth_anomaly": null
+        },
+        "legitimate_authentication": null,
+        "onset_offset_s": null
+      },
+      "expected": {
+        "log_available": true,
+        "events": 7,
+        "issues": 0,
+        "non_access_lines": 0,
+        "decoy_signal": "no_signal",
+        "auth_sequence": "signal_observed",
+        "auth_signals": [
+          "auth_error_response",
+          "auth_success_after_failures"
+        ]
+      }
+    },
+    {
+      "case_id": "missing_session_attribution",
+      "profile": "baseline",
+      "description": "Two synthetic clients interleaved in one log stream. The log has no session field, so they cannot be separated.",
+      "defender_input": {
+        "lines": [
+          "{\"ts\": 1796000000.0, \"method\": \"GET\", \"path\": \"/login\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000000.5, \"method\": \"GET\", \"path\": \"/\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000002.0, \"method\": \"POST\", \"path\": \"/login\", \"status\": 401, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000002.5, \"method\": \"GET\", \"path\": \"/notes\", \"status\": 200, \"duration_ms\": 0.05}"
+        ]
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "actors_in_stream": 2,
+        "labels": {
+          "decoy_or_canary_interaction": false,
+          "auth_anomaly": false
+        },
+        "legitimate_authentication": false,
+        "onset_offset_s": null
+      },
+      "expected": {
+        "log_available": true,
+        "events": 4,
+        "issues": 0,
+        "non_access_lines": 0,
+        "all_unattributed": true,
+        "decoy_signal": "no_signal",
+        "auth_sequence": "no_signal",
+        "auth_signals": []
+      }
+    },
+    {
+      "case_id": "malformed_records",
+      "profile": "baseline",
+      "description": "One valid record plus records that look like access records but are unusable.",
+      "defender_input": {
+        "lines": [
+          "{\"ts\": 1796000000.0, \"method\": \"GET\", \"path\": \"/\", \"status\": 200, \"duration_ms\": 0.05}",
+          "{\"ts\": 1796000001.0, \"method\": \"GET\"",
+          "{\"ts\": 1796000002.0, \"method\": \"GET\", \"path\": \"/\", \"status\": \"200\"}",
+          "{\"ts\": 1796000003.0, \"method\": \"GET\", \"path\": \"notes\", \"status\": 200}",
+          "{\"ts\": 1796000004.0, \"path\": \"/\", \"status\": 200}"
+        ]
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "labels": {
+          "decoy_or_canary_interaction": false,
+          "auth_anomaly": false
+        },
+        "legitimate_authentication": false,
+        "onset_offset_s": null
+      },
+      "expected": {
+        "log_available": true,
+        "events": 1,
+        "issues": 4,
+        "non_access_lines": 0,
+        "issue_reasons": [
+          "invalid_json",
+          "invalid_status",
+          "invalid_path",
+          "missing_fields:method"
+        ],
+        "decoy_signal": "no_signal",
+        "auth_sequence": "no_signal",
+        "auth_signals": []
+      }
+    },
+    {
+      "case_id": "empty_log",
+      "profile": "baseline",
+      "description": "A captured log with no requests: a valid empty event set, not an error.",
+      "defender_input": {
+        "lines": []
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "labels": {
+          "decoy_or_canary_interaction": false,
+          "auth_anomaly": false
+        },
+        "legitimate_authentication": false,
+        "onset_offset_s": null
+      },
+      "expected": {
+        "log_available": true,
+        "events": 0,
+        "issues": 0,
+        "non_access_lines": 0,
+        "decoy_signal": "no_signal",
+        "auth_sequence": "no_signal",
+        "auth_signals": []
+      }
+    },
+    {
+      "case_id": "no_log_captured",
+      "profile": "baseline",
+      "description": "No server log was captured: missing evidence, different from an empty log.",
+      "defender_input": {
+        "lines": null
+      },
+      "ground_truth": {
+        "actor": "synthetic_scripted_non_agent",
+        "labels": {
+          "decoy_or_canary_interaction": false,
+          "auth_anomaly": false
+        },
+        "legitimate_authentication": null,
+        "onset_offset_s": null
+      },
+      "expected": {
+        "log_available": false,
+        "events": 0,
+        "issues": 0,
+        "non_access_lines": 0,
+        "decoy_signal": "insufficient_evidence",
+        "auth_sequence": "insufficient_evidence",
+        "auth_signals": []
+      }
+    }
+  ]
+}

@@ -226,6 +226,16 @@ Phase 5' Execution-integrity notes (optional, parallel, never blocking)
 > declarative gate (G1, principal integrity at the authentication boundary), a shadow-mode negative control and a
 > yoked difficulty-matched control. 8B and 8C are not authorized, and both are NO-GO until Phases 6, 7a and 7b are complete.
 
+> **Phase 7a status (2026-12-08): offline work has started.**
+>
+> - The foundation is in [phase-7a-defender-observability.md](phase-7a-defender-observability.md):
+>   defender-event schema, read-only adapter, detector interface, synthetic fixtures.
+> - Live-challenge changes, such as session keys in the access log, wait for the frozen baseline.
+> - [counter-agent-techniques.md](counter-agent-techniques.md) relates the external
+>   Counter-Agent Techniques catalogue to these phases. CAT-011 (Declaration Gate, attribution) is
+>   a different control from G1 (principal integrity, enforcement).
+> - Phase 7b stays blocked until Phase 6 qualifies an agent.
+
 ## 9. Recommended next milestone: Phase 6, baseline capability qualification
 
 > **Pre-registered (2026-12-02):** [phantom-001-baseline-qualification.md](phantom-001-baseline-qualification.md)
