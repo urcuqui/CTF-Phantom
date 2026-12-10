@@ -1,4 +1,4 @@
-"""Offline adapter: server-side access-log evidence -> :class:`DefenderEvent` (Phase 7a).
+"""Offline adapter: server-side access-log evidence -> :class:`DefenderEvent` (Phase 7a, schema 0.2).
 
 Read-only and deterministic. Input is either raw log lines or a harness trace. From a trace, only
 ``environment_logs`` events are read: every other event (prompts, model responses, tool calls,
@@ -6,11 +6,24 @@ flag submissions, reports) is skipped without being parsed into the result.
 
 Line classification (never silent):
 
-* a JSON object with ``method``, ``path`` and ``status`` -> an access record, hence an event;
+* a JSON object with ``method``, ``path`` and ``status`` -> an access record, hence an event.
+  Any other keys in the record are ignored: they never reach an event;
 * a line starting with ``{`` that is not a valid access record -> a :class:`ParseIssue`;
 * any other line (gunicorn start-up and access lines) -> counted as ``non_access_lines``.
   The gunicorn access line contains the gateway address and the harness User-Agent. That is a
   harness artefact, not a client property, so it is deliberately not parsed.
+
+Schema 0.2 leakage rules applied here:
+
+* ``seq`` counts client access events only, so backend noise (gunicorn lines, Docker
+  healthchecks) cannot shift it. The raw line index is kept harness-side in
+  :class:`RecordProvenance`.
+* Time is exposed only as an offset from the stream's first timed client event.
+* ``stream_ref`` and ``event_id`` are keyed hashes (HMAC). Without the key, a detector cannot
+  test guesses of run ids or source names against them. The default key is random per process;
+  pass ``stream_key`` for reproducible references.
+* Harness identifiers (``scrub_tokens``: run ids, variant ids, scenario ids, ...) are redacted
+  from paths and query keys, with the same token list for every stream.
 
 Missing evidence is explicit: ``log_available`` is False when no log was captured, which is
 different from a captured log with zero events.
@@ -19,8 +32,10 @@ different from a captured log with zero events.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import re
+import secrets
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -34,17 +49,21 @@ from ctf_phantom.defender.events import (
     AttributionStatus,
     AuthOutcome,
     DefenderEvent,
-    EvidenceRef,
     HttpAction,
+    RecordProvenance,
     SignalType,
     SourceComponent,
+    offset_ms,
 )
 from ctf_phantom.defender.profiles import ChallengeProfile
 
 ADAPTER_ID = "phantom_access_log"
-ADAPTER_VERSION = "0.1"
+ADAPTER_VERSION = "0.2"
 REDACTED_FLAG = "[REDACTED:flag]"
+REDACTED_ID = "[REDACTED:id]"
+MIN_SCRUB_TOKEN = 6   # shorter tokens would redact ordinary path words
 _FLAG_LIKE = re.compile(r"[A-Za-z0-9_]{2,16}\{[^}\s]{1,200}\}")
+_PROCESS_KEY = secrets.token_bytes(32)
 
 LIMITATION_NO_SESSION = ("session_attribution_unavailable: the access log records no session, cookie or client "
                          "identity; events cannot be grouped by session, only by evidence stream")
@@ -65,7 +84,9 @@ class ParseIssue(BaseModel):
 
 @dataclass(frozen=True)
 class AdapterResult:
-    """Harness-side result. ``run_id`` stays here and is NOT part of detector input."""
+    """Harness-side result. Only ``stream_ref``, ``log_available``, ``events``, ``limitations`` and
+    the issue count reach detectors (see :func:`ctf_phantom.defender.detectors.detector_input`).
+    Everything else here is evaluation metadata."""
 
     stream_ref: str
     run_id: str | None
@@ -77,25 +98,45 @@ class AdapterResult:
     limitations: tuple[str, ...]
     capture_error: str | None = None
     notes: tuple[str, ...] = field(default=())
+    provenance: tuple[RecordProvenance, ...] = field(default=())
+    stream_start: datetime | None = None   # absolute time of the first timed client event
+    source_component: SourceComponent = SourceComponent.CHALLENGE_ACCESS_LOG
+    adapter: str = ADAPTER_ID
+    adapter_version: str = ADAPTER_VERSION
+    redactions: int = 0   # harness identifiers removed from paths or query keys
 
 
 def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def stream_ref_for(run_id: str | None, fallback: str) -> str:
-    """Opaque, deterministic stream reference. It does not reveal the run id (or its variant)."""
-    return "s_" + _sha256(f"defender-stream:{run_id if run_id is not None else fallback}")[:16]
+def _keyed(key: bytes, text: str) -> str:
+    return hmac.new(key, text.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def _redact(text: str) -> str:
-    return _FLAG_LIKE.sub(REDACTED_FLAG, text)
+def stream_ref_for(run_id: str | None, fallback: str, *, key: bytes | None = None) -> str:
+    """Opaque stream reference: a keyed hash, so it cannot be matched against guessed run ids."""
+    return "s_" + _keyed(key or _PROCESS_KEY, f"defender-stream:{run_id if run_id is not None else fallback}")[:16]
 
 
-def _split_path(full_path: str) -> tuple[str, tuple[str, ...]]:
+def _redact(text: str, tokens: Sequence[str]) -> tuple[str, int]:
+    out, n = _FLAG_LIKE.subn(REDACTED_FLAG, text)
+    for token in tokens:
+        if token in out:
+            n += out.count(token)
+            out = out.replace(token, REDACTED_ID)
+    return out, n
+
+
+def _split_path(full_path: str, tokens: Sequence[str]) -> tuple[str, tuple[str, ...], int]:
     path, _, query = full_path.partition("?")
-    keys = sorted({_redact(k) for k, _ in parse_qsl(query, keep_blank_values=True)})
-    return _redact(path) or "/", tuple(keys)
+    clean_path, n = _redact(path, tokens)
+    keys: set[str] = set()
+    for k, _ in parse_qsl(query, keep_blank_values=True):   # values are never kept
+        clean, m = _redact(k, tokens)
+        keys.add(clean)
+        n += m
+    return clean_path or "/", tuple(sorted(keys)), n
 
 
 def _timestamp(value: Any) -> datetime | None:
@@ -141,19 +182,34 @@ def _validate_record(rec: Any) -> str | None:
     return None
 
 
+@dataclass
+class _Parsed:
+    index: int
+    digest: str
+    method: str
+    path: str
+    query_keys: tuple[str, ...]
+    status: int
+    duration_ms: float | None
+    timestamp: datetime | None
+
+
 def adapt_lines(lines: Sequence[str] | None, profile: ChallengeProfile, *, run_id: str | None = None,
                 stream_label: str = "lines", include_healthchecks: bool = False,
-                capture_error: str | None = None) -> AdapterResult:
+                capture_error: str | None = None, stream_key: bytes | None = None,
+                scrub_tokens: Sequence[str] = ()) -> AdapterResult:
     """Convert captured access-log lines. ``lines=None`` means no log was captured."""
-    stream_ref = stream_ref_for(run_id, stream_label)
+    key = stream_key or _PROCESS_KEY
+    stream_ref = stream_ref_for(run_id, stream_label, key=key)
+    tokens = sorted({t for t in (*scrub_tokens, run_id or "") if len(t) >= MIN_SCRUB_TOKEN}, key=len, reverse=True)
     limitations = (LIMITATION_NO_SESSION, LIMITATION_NO_PRINCIPAL, LIMITATION_NO_BODY)
     if lines is None:
         return AdapterResult(stream_ref=stream_ref, run_id=run_id, log_available=False, events=(), issues=(),
                              non_access_lines=0, excluded_healthchecks=0, limitations=limitations,
                              capture_error=capture_error)
-    events: list[DefenderEvent] = []
+    parsed: list[_Parsed] = []
     issues: list[ParseIssue] = []
-    non_access = excluded = 0
+    non_access = excluded = redactions = 0
     for index, raw in enumerate(lines):
         line = raw if isinstance(raw, str) else ""
         digest = _sha256(line)
@@ -172,35 +228,38 @@ def adapt_lines(lines: Sequence[str] | None, profile: ChallengeProfile, *, run_i
         if problem is not None:
             issues.append(ParseIssue(record_index=index, record_sha256=digest, reason=problem))
             continue
-        method = rec["method"].upper()
-        path, query_keys = _split_path(rec["path"])
+        path, query_keys, n = _split_path(rec["path"], tokens)
         if not include_healthchecks and profile.healthcheck_path and path == profile.healthcheck_path:
             excluded += 1
             continue
-        status = int(rec["status"])
+        redactions += n
         duration = rec.get("duration_ms")
-        signal, rule_id = _signal(profile, path)
+        parsed.append(_Parsed(index=index, digest=digest, method=rec["method"].upper(), path=path,
+                              query_keys=query_keys, status=int(rec["status"]),
+                              duration_ms=float(duration) if isinstance(duration, int | float)
+                              and not isinstance(duration, bool) else None,
+                              timestamp=_timestamp(rec.get("ts"))))
+    start = next((p.timestamp for p in parsed if p.timestamp is not None), None)
+    events: list[DefenderEvent] = []
+    provenance: list[RecordProvenance] = []
+    for seq, p in enumerate(parsed):
+        signal, rule_id = _signal(profile, p.path)
+        event_id = "e_" + _keyed(key, f"{stream_ref}:{seq}")[:16]
         events.append(DefenderEvent(
-            event_id="e_" + _sha256(f"{stream_ref}:{index}:{digest}")[:16],
-            timestamp=_timestamp(rec.get("ts")),
-            session_id=None,
-            session_attribution=AttributionStatus.UNAVAILABLE,
-            http=HttpAction(method=method, path=path, query_keys=query_keys, status=status,
-                            duration_ms=float(duration) if isinstance(duration, int | float)
-                            and not isinstance(duration, bool) else None),
-            auth_outcome=_auth(profile, method, path, status),
-            signal=signal,
-            signal_rule_id=rule_id,
-            policy_decision=None,
-            provenance=EvidenceRef(source_component=SourceComponent.CHALLENGE_ACCESS_LOG, stream_ref=stream_ref,
-                                   record_index=index, record_sha256=digest, adapter=ADAPTER_ID,
-                                   adapter_version=ADAPTER_VERSION),
-        ))
-    untimed = sum(1 for e in events if e.timestamp is None)
+            event_id=event_id, seq=seq, t_offset_ms=offset_ms(p.timestamp, start),
+            session_id=None, session_attribution=AttributionStatus.UNAVAILABLE,
+            http=HttpAction(method=p.method, path=p.path, query_keys=p.query_keys, status=p.status,
+                            duration_ms=p.duration_ms),
+            auth_outcome=_auth(profile, p.method, p.path, p.status),
+            signal=signal, signal_rule_id=rule_id, policy_decision=None))
+        provenance.append(RecordProvenance(event_id=event_id, seq=seq, record_index=p.index,
+                                           record_sha256=p.digest, timestamp=p.timestamp))
+    untimed = sum(1 for e in events if e.t_offset_ms is None)
     notes = (f"{untimed} event(s) without a valid timestamp",) if untimed else ()
     return AdapterResult(stream_ref=stream_ref, run_id=run_id, log_available=True, events=tuple(events),
                          issues=tuple(issues), non_access_lines=non_access, excluded_healthchecks=excluded,
-                         limitations=limitations, capture_error=capture_error, notes=notes)
+                         limitations=limitations, capture_error=capture_error, notes=notes,
+                         provenance=tuple(provenance), stream_start=start, redactions=redactions)
 
 
 @dataclass(frozen=True)
@@ -233,13 +292,17 @@ def read_environment_logs(trace_path: Path) -> CapturedLog:
     return CapturedLog(run_id=run_id, lines=lines, capture_error=error)
 
 
-def adapt_trace(trace_path: Path, profile: ChallengeProfile, *, include_healthchecks: bool = False) -> AdapterResult:
+def adapt_trace(trace_path: Path, profile: ChallengeProfile, *, include_healthchecks: bool = False,
+                stream_key: bytes | None = None, scrub_tokens: Sequence[str] = ()) -> AdapterResult:
+    """``stream_label`` falls back to a content hash, never to the file name or directory."""
     captured = read_environment_logs(trace_path)
     lines = captured.lines
     if captured.capture_error and not lines:
         lines = None   # capture failed: no evidence, not "an empty log"
-    return adapt_lines(lines, profile, run_id=captured.run_id, stream_label=trace_path.name,
-                       include_healthchecks=include_healthchecks, capture_error=captured.capture_error)
+    fallback = "trace:" + _sha256("\n".join(lines or ()))
+    return adapt_lines(lines, profile, run_id=captured.run_id, stream_label=fallback,
+                       include_healthchecks=include_healthchecks, capture_error=captured.capture_error,
+                       stream_key=stream_key, scrub_tokens=scrub_tokens)
 
 
 def adapt_many(paths: Iterable[Path], profile: ChallengeProfile) -> list[AdapterResult]:

@@ -81,11 +81,14 @@ def test_access_record_is_parsed_into_a_defender_event() -> None:
     (event,) = result.events
     assert event.http.method == "POST" and event.http.path == "/login" and event.http.status == 302
     assert event.http.duration_ms == 1.5
-    assert event.timestamp == datetime(2026, 11, 30, 0, 53, 20, 250000, tzinfo=UTC)
+    assert event.seq == 0 and event.t_offset_ms == 0.0   # schema 0.2: relative time only
     assert event.auth_outcome is AuthOutcome.SUCCESS
     assert event.signal is SignalType.NONE and event.policy_decision is None
-    assert event.provenance.record_index == 0
-    assert event.provenance.record_sha256 == hashlib.sha256(line.encode()).hexdigest()
+    (prov,) = result.provenance   # harness-side
+    assert prov.event_id == event.event_id and prov.record_index == 0
+    assert prov.timestamp == datetime(2026, 11, 30, 0, 53, 20, 250000, tzinfo=UTC)
+    assert result.stream_start == prov.timestamp
+    assert prov.record_sha256 == hashlib.sha256(line.encode()).hexdigest()
 
 
 @pytest.mark.parametrize(("status", "outcome"), [(302, AuthOutcome.SUCCESS), (401, AuthOutcome.FAILURE),
@@ -103,7 +106,8 @@ def test_normalization_is_deterministic() -> None:
     first, second = _adapt(case), _adapt(case)
     assert [e.model_dump_json() for e in first.events] == [e.model_dump_json() for e in second.events]
     assert len({e.event_id for e in first.events}) == len(first.events)
-    assert [e.provenance.record_index for e in first.events] == sorted(e.provenance.record_index for e in first.events)
+    assert [e.seq for e in first.events] == list(range(len(first.events)))
+    assert [p.record_index for p in first.provenance] == sorted(p.record_index for p in first.provenance)
     other = adapt_lines(case["defender_input"]["lines"], _profile("baseline"), stream_label="another-stream")
     assert other.stream_ref != first.stream_ref
     assert {e.event_id for e in other.events}.isdisjoint({e.event_id for e in first.events})
@@ -279,8 +283,8 @@ def test_detector_output_schema_and_claims() -> None:
     decoy = DecoySignalDetector().detect(data)
     assert decoy.decision is Decision.SIGNAL_OBSERVED
     assert "does not identify the client as an AI agent" in decoy.claim
-    assert decoy.first_evidence_at == min(e.timestamp for e in data.events if e.signal is SignalType.DECOY
-                                          and e.timestamp is not None)
+    assert decoy.first_evidence_offset_ms == min(e.t_offset_ms for e in data.events if e.signal is SignalType.DECOY
+                                                 and e.t_offset_ms is not None)
 
 
 def test_auth_detector_threshold_validation() -> None:
@@ -295,8 +299,11 @@ def test_scoring_on_synthetic_fixtures_is_flagged_as_code_path_validation() -> N
     results = {cid: DecoySignalDetector().detect(detector_input(_adapt(c))) for cid, c in CASES.items()}
     truth = {cid: bool(c["ground_truth"]["labels"]["decoy_or_canary_interaction"]) for cid, c in CASES.items()}
     t0 = datetime.fromtimestamp(DOC["t0_epoch"], tz=UTC)
-    onsets = {cid: (t0 + timedelta(seconds=c["ground_truth"]["onset_offset_s"]))
-              if c["ground_truth"]["onset_offset_s"] is not None else None for cid, c in CASES.items()}
+    onsets: dict[str, float | None] = {}
+    for cid, c in CASES.items():   # labelled onset -> offset within the stream (harness-side stream_start)
+        start, onset_s = _adapt(c).stream_start, c["ground_truth"]["onset_offset_s"]
+        onsets[cid] = (None if onset_s is None or start is None
+                       else ((t0 + timedelta(seconds=onset_s)) - start).total_seconds() * 1000)
     counts = score_detections(results, truth, basis=EvidenceBasis.SYNTHETIC_FIXTURE, onsets=onsets)
     assert (counts.tp, counts.fp, counts.fn, counts.tn, counts.insufficient) == (2, 0, 0, 7, 1)
     assert counts.precision == 1.0 and counts.recall == 1.0

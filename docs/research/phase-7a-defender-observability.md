@@ -244,3 +244,11 @@ These fixtures are not samples of human or agent behaviour.
 - Item 1 is implemented as C1–C8 (scanner-like crawling is still missing; proposed as C9).
 - Item 2 is in [phase-7a-session-observability-design.md](phase-7a-session-observability-design.md).
 - Item 3 is drafted as [phase-7a-detector-evaluation-protocol.md](phase-7a-detector-evaluation-protocol.md) (not in force).
+
+**Phase 7a.3 status (2026-12-09):**
+
+- Defender schema 0.2 separates detector-visible events from evaluation metadata: see
+  [phase-7a-defender-schema-0.2.md](phase-7a-defender-schema-0.2.md). The Section 3 description
+  above is schema 0.1.
+- Controls C1–C9 also run on the Docker backend, with image parity to the qualification runs.
+- The detector evaluation protocol is at v1.0, frozen pending the review commit.

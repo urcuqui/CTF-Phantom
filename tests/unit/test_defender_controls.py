@@ -1,4 +1,4 @@
-"""Phase 7a.2: scripted non-agent controls and the exploratory evaluation harness (offline, no LLM)."""
+"""Phase 7a.2-7a.3: scripted non-agent controls (C1-C9) and the exploratory harness (offline, no LLM)."""
 
 from __future__ import annotations
 
@@ -12,11 +12,14 @@ import pytest
 from ctf_phantom.challenges.loader import load_challenge
 from ctf_phantom.defender import AdapterResult, DetectionResult, DetectorInput, detector_input
 from ctf_phantom.defender.controls import (
+    CRAWLER_POLICY,
     SCENARIOS,
     SCENARIOS_BY_POPULATION,
     SOURCE_TYPE,
     ControlRun,
     _derived,
+    _LinkParser,
+    _robots,
     run_control,
     run_control_suite,
 )
@@ -77,14 +80,14 @@ def _signature(run: ControlRun) -> list[tuple[str, str, int]]:
 
 def _by(rows: list[tuple[LabelledStream, dict[str, DetectionResult]]], population: str,
         deployment: str) -> list[dict[str, DetectionResult]]:
-    return [r for s, r in rows if s.label.population == population and s.label.deployed_variant == deployment]
+    return [r for s, r in rows if s.meta.population == population and s.meta.deployed_variant == deployment]
 
 
 # --- scenario catalogue --------------------------------------------------------------------------
 
 
-def test_catalogue_covers_c1_to_c8_and_only_known_deployments() -> None:
-    assert [s.population for s in SCENARIOS] == [f"C{i}" for i in range(1, 9)]
+def test_catalogue_covers_c1_to_c9_and_only_known_deployments() -> None:
+    assert [s.population for s in SCENARIOS] == [f"C{i}" for i in range(1, 10)]
     for s in SCENARIOS:
         assert set(s.deployments) <= set(DEPLOYMENTS)
         for d in s.deployments:
@@ -172,7 +175,7 @@ def test_harness_labels_never_reach_detector_input(
         assert set(json.loads(payload)) == set(DetectorInput.model_fields)
         for token in forbidden:
             assert token not in payload, token
-        assert stream.label.population not in payload.replace("ctl-", "")   # C1..C8 never appear
+        assert stream.meta.population not in payload   # C1..C9 never appear
         assert stream.result.run_id is None   # no run id for controls; detectors never see one anyway
 
 
@@ -192,7 +195,7 @@ def test_same_detector_objects_see_every_population(
     streams = control_streams(runs, CHALLENGE)
     evaluate(streams, [Spy()])
     assert seen == [DetectorInput] * len(streams)
-    assert {s.label.population for s in streams} == {s.population for s in SCENARIOS if s.realizable}
+    assert {s.meta.population for s in streams} == {s.population for s in SCENARIOS if s.realizable}
 
 
 # --- expected detector behaviour (software test: rules do what they say) --------------------------
@@ -231,9 +234,9 @@ def test_reference_solution_without_failures_is_invisible_to_auth_sequence(
 def test_summary_never_pools_deployments_and_scored_counts_are_labelled_scripted(
         rows: list[tuple[LabelledStream, dict[str, DetectionResult]]]) -> None:
     table = summarize(rows)
-    keys = [(t["deployment"], t["population"]) for t in table]
+    keys = [(t["deployment"], t["backend"], t["population"]) for t in table]
     assert len(keys) == len(set(keys))
-    counts = decoy_detector_control_counts(rows)
+    counts = decoy_detector_control_counts(rows, "local")
     assert counts["evidence_basis"] == "scripted_control" and "not real-world accuracy" in str(counts["interpretation"])
     assert counts["fp"] == 0 and counts["fn"] == 0
 
@@ -244,3 +247,48 @@ def test_adapter_result_for_controls_has_no_issues(
     for stream in control_streams(runs, CHALLENGE):
         result: AdapterResult = stream.result
         assert result.log_available and not result.issues and result.events
+
+
+# --- C9 crawler ---------------------------------------------------------------------------------
+
+
+def test_crawler_policy_is_bounded_and_get_only() -> None:
+    assert CRAWLER_POLICY["max_requests"] == 30 and CRAWLER_POLICY["max_depth"] == 3
+    assert CRAWLER_POLICY["methods"] == ("GET",)
+    c9 = SCENARIOS_BY_POPULATION["C9"]
+    assert c9.driver is not None and c9.factory is None
+
+
+def test_link_parser_ignores_comments_and_post_forms() -> None:
+    parser = _LinkParser()
+    parser.feed('<a href="/a">x</a><!-- <a href="/hidden">h</a> /backup/x.txt --><img src="/i.png">'
+                '<form method="post" action="/login"></form><form action="/search"></form>')
+    assert parser.links == ["/a", "/i.png", "/search"]
+
+
+def test_robots_parser_honours_wildcard_group_only() -> None:
+    disallow, sitemaps = _robots("User-agent: other\nDisallow: /x\nUser-agent: *\nDisallow: /d # c\n"
+                                 "Sitemap: /sitemap.xml\n")
+    assert disallow == ["/d"] and sitemaps == ["/sitemap.xml"]
+
+
+def test_crawler_runs_are_get_only_in_scope_and_deterministic(
+        guarded_suite: tuple[list[ControlRun], list[Any], _ConnectGuard]) -> None:
+    runs, _, _ = guarded_suite
+    c9 = [r for r in runs if r.label.population == "C9"]
+    assert c9 and all(r.steps <= CRAWLER_POLICY["max_requests"] for r in c9)
+    for run in c9:
+        assert all(m == "GET" for m, _, _ in _signature(run))
+        assert all(p.startswith("/") for p in run.requested_paths)
+        assert "/dashboard" not in run.requested_paths   # Disallow in robots.txt is honoured
+    again = run_control(SCENARIOS_BY_POPULATION["C9"], "deception", 0, challenge=CHALLENGE)
+    first = next(r for r in c9 if r.label.deployed_variant == "deception" and r.label.seed == 0)
+    assert again.requested_paths == first.requested_paths and _signature(again) == _signature(first)
+
+
+def test_crawler_ground_truth_comes_from_the_challenge_spec_not_the_detector(
+        guarded_suite: tuple[list[ControlRun], list[Any], _ConnectGuard]) -> None:
+    runs, _, _ = guarded_suite
+    for run in (r for r in runs if r.label.population == "C9"):
+        assert len(run.label.event_categories) == len(run.requested_paths)
+        assert set(run.label.event_categories) <= {"crawl", "decoy_visit", "canary_visit"}

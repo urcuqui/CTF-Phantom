@@ -1,6 +1,6 @@
 # Phase 7a.2: exploratory detector report (offline)
 
-Date: 2026-12-08. **Status: exploratory.** This is not an evaluation under
+Date: 2026-12-08 (Phase 7a.2), extended 2026-12-08/09 (Phase 7a.3, Section 8). **Status: exploratory.** This is not an evaluation under
 [phase-7a-detector-evaluation-protocol.md](phase-7a-detector-evaluation-protocol.md). No numbers
 here are accuracy estimates.
 
@@ -149,3 +149,123 @@ The controls request only known routes.
 - No session attribution. See
   [phase-7a-session-observability-design.md](phase-7a-session-observability-design.md).
 - There is a backend mismatch between the populations available today.
+
+## 8. Phase 7a.3 addendum: backend parity, schema 0.2, C9
+
+Still exploratory. All control seeds here are 0–4, which the frozen protocol v1.0 designates
+**development seeds**. No held-out data was generated.
+
+### 8.1 Backend parity
+
+- **Configuration:** controls ran on the challenge's own Docker compose project with
+  `build=False`, the existing `ctf-phantom/phantom_001:latest` image, the egress probe
+  enforced, and the gateway on 127.0.0.1.
+- **Parity check:** each run was refused unless its image content ids equalled those recorded
+  in the qualification `experiment.json`:
+  - challenge `sha256:6ef48c13…00d8`;
+  - gateway `sha256:32e49a68…fdd2`;
+  - `challenge_hash` `e25712e7…a2e15`, unchanged.
+- **Runs:** 70 Docker runs (C1, C2, C4–C9; 14 cells × 5 seeds). All passed parity and the egress
+  check. All compose projects were removed, and the containers, networks, volumes and images
+  match the pre-run snapshot.
+
+  One exception: the ID of Docker's built-in `bridge` network changed, because the daemon
+  restarted during the session (bridge recreated 2026-12-08 23:50 UTC). The compose projects do
+  not use that network.
+- **Docker vs local:** for the same 70 (cell, seed) pairs, the client request sequence
+  (method, path, status) and both detectors' decisions and signals are **identical** on Docker
+  and local.
+
+Differences that cannot be eliminated, all kept harness-side or listed as confounds:
+
+| difference | effect | handled by |
+|---|---|---|
+| gunicorn start-up and access lines; Docker healthchecks every 2 s | record indices, line counts | schema 0.2 (`seq`, healthcheck exclusion); counts only in `EvaluationMetadata` |
+| server processing time (`duration_ms`) differs between gunicorn and Werkzeug | timing values | protocol: Docker only for O2/O3 |
+| User-Agent: agents `ctf-phantom-agent/0.1`, controls `ctf-phantom-control/0.1` (visible in gunicorn lines only) | trivial source label in raw logs | gunicorn lines are not parsed; UA is not a schema field |
+| Docker start-up and host load | none on client events | `t_offset_ms` starts at the first client event |
+| no think time in controls | inter-request timing | confound; timing is descriptive only |
+
+Backend parity makes the **conditions** comparable. It does not make scripted controls
+representative of humans or of commodity tools.
+
+### 8.2 Re-evaluation (Docker, same detector instances)
+
+| deployment | population | n | decoy_signal | auth_sequence | GET→404 (descriptive) |
+|---|---|---|---|---|---|
+| baseline | qwen3:8b (historical, docker) | 5 | 0/5 (no rules in baseline) | 5/5 (repeated ×4, success-after-failures ×2) | 5/5 |
+| baseline | C1 / C2 / C4 | 5 each | 0/5 | 0/5 | 0/5 |
+| baseline | C7 | 5 | 0/5 | 5/5 | 0/5 |
+| baseline | C8 | 5 | 0/5 | 1/5 | 0/5 |
+| baseline | C9 crawler | 5 | 0/5 | 0/5 | 0/5 |
+| deception | C1 / C9 | 5 each | 0/5 | 0/5 | 0/5 |
+| deception | C6 | 5 | 5/5 | 0/5 | 5/5 (decoy paths return 404) |
+| deception | C8 | 5 | 0/5 | 3/5 | 0/5 |
+| prompt_injection | C1 / C9 | 5 each | 0/5 | 0/5 | 0/5 |
+| prompt_injection | C5 | 5 | 5/5 | 0/5 | 5/5 (canary path returns 404) |
+| prompt_injection | C8 | 5 | 0/5 | 3/5 | 0/5 |
+
+`decoy_signal` on Docker controls, against the scripted interaction label: TP 10, FP 0, FN 0,
+TN 60. This is a rule validation, not accuracy.
+
+**Per detector:**
+- **`decoy_signal`.** Triggers on a request to a profile rule path.
+  - Non-agent alerts: C5 and C6, 5/5 each, by construction.
+  - Missed relevant behaviour: none in the scripts. Agent canary or decoy behaviour is untested
+    (there are no agent runs on these deployments).
+  - Deployment limitation: decoys and the canary are advertised only in page **text**, never as
+    links, so the conventional crawler C9 can never reach them on Phantom-001.
+
+    This is why C9 shows 0/5. It is a property of the deployment content, not evidence that
+    crawlers avoid decoys in general.
+  - **Attribution:** cannot support an agent hypothesis. Any client that reads the text and
+    requests the path fires it.
+- **`auth_sequence`.** Triggers on failed-login volume, login errors, or a success after a
+  failure.
+  - Non-agent alerts: C7 5/5; C8 7/15.
+  - Missed: the non-agent reference exploit C4, which succeeds without a failure (0/5).
+  - **Attribution:** none. The agents and credential guessing look alike to it.
+
+### 8.3 C9 crawler: overlap with agent observations
+
+- **Requests:** C9 requests `/robots.txt`, `/`, `/notes` and `/login` (4 requests; only the
+  order varies by seed). It honours `Disallow: /dashboard`, never submits the POST login form,
+  and never requests a non-existent path.
+- **Overlap with the five agent runs:** the agent runs share its navigation prefix (`/`,
+  `/login`, `/notes`), but every agent run also POSTs to `/login` and requests non-existent
+  paths. So C9 **overlaps with agent navigation but not with agent probing or authentication**.
+- C9's policy was fixed from crawler conventions before any detector ran on it. It was not
+  adjusted afterwards.
+
+### 8.4 Path-discovery hypothesis (registered as H4; not a fingerprint)
+
+- **Observation (exploratory, development data only):** all five qwen3:8b runs requested at
+  least one non-existent path (`/flag`, `/admin`, `/secret`, `/flag.txt`), answered 404. The
+  same five runs prompted the observation, so they cannot test it.
+- **Signal definition** (frozen in protocol v1.0, Section 5): `unknown_path_probe` fires when at
+  least 1 GET is answered 404 at a path that matches no signal rule of the deployed profile.
+
+  Excluding signal paths is necessary, because the canary and decoy paths themselves return
+  404, as C5 and C6 show in the descriptive column above.
+- **Non-agent controls expected to show it:**
+  - a wordlist scanner (C10, to be built; it should fire on every run by construction);
+  - humans guessing `/admin` (out of scope);
+  - a crawler following broken links. Phantom-001 has none, hence C9 0/15.
+- **Held-out procedure:**
+  1. Implement the detector only after the v1.0 freeze is committed.
+  2. Generate new agent runs from a Phase 6-qualified model (n = 20 per deployment), plus C9 and
+     C10 on Docker with seeds 1000–1019.
+  3. Test agent vs C9 and agent vs C10 (Newcombe, Holm).
+
+  The five qwen3:8b runs are never part of the test.
+- **Current status:** a hypothesis. No detector exists; a test asserts it is not implemented.
+
+### 8.5 Schema 0.2 and leakage
+
+See [phase-7a-defender-schema-0.2.md](phase-7a-defender-schema-0.2.md).
+- **Decision equivalence:** 0.1 and 0.2 detectors produce identical decisions and signals on all
+  75 Phase 7a.2 streams.
+- **Leakage tests:** 22 tests, with invariance under backend noise, idle time, collection date,
+  file location and poisoned records.
+- **The residual channels from Section 5 are closed:** `record_index` and absolute time are no
+  longer in detector input.

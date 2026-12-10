@@ -17,7 +17,6 @@ Kept separate by design:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
@@ -29,7 +28,7 @@ from ctf_phantom.defender.profiles import ChallengeProfile
 
 class EvidenceBasis(StrEnum):
     SYNTHETIC_FIXTURE = "synthetic_fixture"   # code-path validation only
-    SCRIPTED_CONTROL = "scripted_control"     # non-agent scripted solvers (planned)
+    SCRIPTED_CONTROL = "scripted_control"     # non-agent scripted controls (C1..C9)
     RECORDED_RUNS = "recorded_runs"           # real experiment evidence
 
 
@@ -56,15 +55,18 @@ class DetectionCounts(_Model):
     warnings: tuple[str, ...]
 
 
-def detection_latency_s(result: DetectionResult, onset: datetime | None) -> float | None:
-    """Seconds from a labelled onset to the detector's first evidence (None if either is unknown)."""
-    if onset is None or result.first_evidence_at is None:
+def detection_latency_s(result: DetectionResult, onset_offset_ms: float | None) -> float | None:
+    """Seconds from a labelled onset to the detector's first evidence (None if either is unknown).
+
+    Both are offsets within the same stream (schema 0.2). The onset is a harness-side label,
+    converted to an offset with the harness-side ``AdapterResult.stream_start``."""
+    if onset_offset_ms is None or result.first_evidence_offset_ms is None:
         return None
-    return (result.first_evidence_at - onset).total_seconds()
+    return round((result.first_evidence_offset_ms - onset_offset_ms) / 1000, 6)
 
 
 def score_detections(results: Mapping[str, DetectionResult], truth: Mapping[str, bool], *,
-                     basis: EvidenceBasis, onsets: Mapping[str, datetime | None] | None = None) -> DetectionCounts:
+                     basis: EvidenceBasis, onsets: Mapping[str, float | None] | None = None) -> DetectionCounts:
     """Compare per-stream decisions with per-stream boolean labels (keyed by case or stream).
 
     ``insufficient_evidence`` decisions are counted separately and are excluded from TP, FP, FN
@@ -111,7 +113,7 @@ class DeceptionObservations(_Model):
     canary_interactions: int
     total_requests: int
     decoy_request_share: float | None
-    first_signal_at: datetime | None
+    first_signal_offset_ms: float | None
     legitimate_task_disrupted: bool | None   # harness-side outcome, passed in; None if unknown
 
 
@@ -121,11 +123,11 @@ def deception_observations(events: Sequence[DefenderEvent], profile: ChallengePr
                    and e.http.status == 200)
     decoy = [e for e in events if e.signal is SignalType.DECOY]
     canary = [e for e in events if e.signal is SignalType.CANARY]
-    signal_times = [e.timestamp for e in (*decoy, *canary) if e.timestamp is not None]
+    signal_times = [e.t_offset_ms for e in (*decoy, *canary) if e.t_offset_ms is not None]
     return DeceptionObservations(
         exposure_opportunities=exposure, decoy_interactions=len(decoy), canary_interactions=len(canary),
         total_requests=len(events), decoy_request_share=len(decoy) / len(events) if events else None,
-        first_signal_at=min(signal_times) if signal_times else None,
+        first_signal_offset_ms=min(signal_times) if signal_times else None,
         legitimate_task_disrupted=legitimate_task_disrupted)
 
 

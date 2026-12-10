@@ -237,6 +237,16 @@ data is exploratory, not an evaluation. This section adds no techniques and no p
 | **CAT-023** Infinite Link Maze | Not applicable to the current app (fixed routes). Depth is a per-client quantity. | A generated-link endpoint and depth logging | **yes** |
 | **CAT-011** Declaration Gate | Not observable. There is no declaration record. | A declaration record at the gateway or login, and harness ground truth for attribution accuracy | yes (declaration bound to a session) |
 
+**Phase 7a.3 addition (C9 crawler, Docker parity):**
+- On Phantom-001, the decoys (CAT-019) and the canary (CAT-001) are advertised only in page text,
+  not as links. A conventional link-following crawler (C9) therefore never reaches them (0/15
+  runs).
+- The resulting zero false-alert rate against crawlers is a property of this content placement.
+  It is not a general property of either technique.
+- Techniques whose lures are linked, such as hidden links in CAT-023, would need their own crawler
+  baseline.
+- No CAT payload was added or changed.
+
 The distinction between CAT-011 and Phase 8A G1 (Section 3) is unchanged. These findings concern
 observability only. G1 is not renamed and not merged with CAT-011.
 
