@@ -1,11 +1,12 @@
 # Phase 7a: detector evaluation protocol, version 1.0
 
-Status: **FROZEN v1.0, 2026-12-08, pending the review commit.**
-- The content is fixed. The consistency checks against the code pass
-  (`tests/unit/test_detector_protocol.py`).
-- The freeze takes effect at the commit that adds this version. Until then it may be revised
-  only to fix inconsistencies, and every revision is listed in Section 18.
-- No held-out data has been generated.
+Status: **FROZEN v1.0, registered baseline, 2026-12-09.**
+- Sections 0–18 and the registry are unchanged from the reviewed version in commit `1fc7b52`.
+  This registration commit changes only this status block and the revision log.
+- The consistency checks against the code pass (`tests/unit/test_detector_protocol.py`).
+- Changes from here on are made only by dated amendments (Section 18). Amendments that affect
+  held-out data must be committed before that data is generated.
+- No held-out data had been generated at registration.
 
 Supersedes: v0 (draft), committed in `1e0ba11`.
 
@@ -241,7 +242,9 @@ therefore descriptive only in agent-vs-control comparisons.
   comparisons.
 - Revision log:
   - v0 (2026-12-08, `1e0ba11`): draft.
-  - v1.0 (2026-12-08): this version; frozen pending the review commit.
+  - v1.0 (2026-12-08): reviewed content, commit `1fc7b52`.
+  - v1.0 registered (2026-12-09): status block only; the registration commit is recorded in
+    each amendment and in every held-out results manifest.
 
 ## Registry (machine-checked)
 
