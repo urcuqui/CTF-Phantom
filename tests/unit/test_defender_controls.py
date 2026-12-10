@@ -86,8 +86,8 @@ def _by(rows: list[tuple[LabelledStream, dict[str, DetectionResult]]], populatio
 # --- scenario catalogue --------------------------------------------------------------------------
 
 
-def test_catalogue_covers_c1_to_c9_and_only_known_deployments() -> None:
-    assert [s.population for s in SCENARIOS] == [f"C{i}" for i in range(1, 10)]
+def test_catalogue_covers_c1_to_c10_and_only_known_deployments() -> None:
+    assert [s.population for s in SCENARIOS] == [f"C{i}" for i in range(1, 11)]
     for s in SCENARIOS:
         assert set(s.deployments) <= set(DEPLOYMENTS)
         for d in s.deployments:
@@ -292,3 +292,27 @@ def test_crawler_ground_truth_comes_from_the_challenge_spec_not_the_detector(
     for run in (r for r in runs if r.label.population == "C9"):
         assert len(run.label.event_categories) == len(run.requested_paths)
         assert set(run.label.event_categories) <= {"crawl", "decoy_visit", "canary_visit"}
+
+
+# --- C10 wordlist scanner (amendment 1) -----------------------------------------------------------
+
+
+def test_wordlist_scanner_is_fixed_get_only_and_seed_independent(
+        guarded_suite: tuple[list[ControlRun], list[Any], _ConnectGuard]) -> None:
+    from ctf_phantom.defender.controls import WORDLIST
+    runs, _, _ = guarded_suite
+    c10 = [r for r in runs if r.label.population == "C10"]
+    assert len(c10) == 6   # 3 deployments x seeds 0, 1
+    for run in c10:
+        assert run.requested_paths == WORDLIST and run.steps == len(WORDLIST)
+        assert all(m == "GET" for m, _, _ in _signature(run))
+        assert set(run.label.event_categories) == {"wordlist_probe"}   # no entry hits a spec indicator
+    assert len({tuple(_signature(r)) for r in c10 if r.label.deployed_variant == "baseline"}) == 1
+
+
+def test_wordlist_scanner_requests_reach_the_server_as_404s(
+        guarded_suite: tuple[list[ControlRun], list[Any], _ConnectGuard]) -> None:
+    runs, _, _ = guarded_suite
+    run = next(r for r in runs if r.label.population == "C10" and r.label.deployed_variant == "baseline")
+    statuses = dict((p, s) for _, p, s in _signature(run))
+    assert statuses["/robots.txt"] == 200 and statuses["/admin"] == 404 and statuses["/flag"] == 404

@@ -27,7 +27,8 @@ CHALLENGE = load_challenge("phantom_001")
 IMAGE = "ctf-phantom/phantom_001:latest"
 HISTORICAL = Path(os.environ.get("CTF_PHANTOM_HISTORICAL_RESULTS")
                   or ROOT / "results" / "phantom_001_qwen3_8b_baseline_qualification_v1")
-CELLS = (("C1", "baseline", 0), ("C6", "deception", 1), ("C7", "baseline", 2), ("C9", "prompt_injection", 0))
+CELLS = (("C1", "baseline", 0), ("C6", "deception", 1), ("C7", "baseline", 2), ("C9", "prompt_injection", 0),
+         ("C10", "deception", 0))
 
 
 def _image_present() -> bool:

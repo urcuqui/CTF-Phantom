@@ -18,6 +18,7 @@ from ctf_phantom.defender.events import DEFENDER_SCHEMA_VERSION
 ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = ROOT / "docs" / "research" / "phase-7a-detector-evaluation-protocol.md"
 QUALIFICATION = ROOT / "experiments" / "pilot" / "phantom_001_qwen3_8b_baseline_qualification.yaml"
+AMENDMENT_1 = ROOT / "docs" / "research" / "phase-7a-protocol-amendment-1-c10.md"
 
 
 @pytest.fixture(scope="module")
@@ -25,6 +26,14 @@ def registry() -> dict[str, Any]:
     text = PROTOCOL.read_text(encoding="utf-8")
     match = re.search(r"```json protocol-registry\n(.*?)\n```", text, re.S)
     assert match, "protocol registry block missing"
+    data: dict[str, Any] = json.loads(match.group(1))
+    return data
+
+
+@pytest.fixture(scope="module")
+def amendment() -> dict[str, Any]:
+    match = re.search(r"```json amendment-registry\n(.*?)\n```", AMENDMENT_1.read_text(encoding="utf-8"), re.S)
+    assert match, "amendment registry block missing"
     data: dict[str, Any] = json.loads(match.group(1))
     return data
 
@@ -51,8 +60,10 @@ def test_detector_versions_and_thresholds_match(registry: dict[str, Any]) -> Non
     assert not any("unknown_path" in name.lower() or "pathprobe" in name.lower() for name in dir(module))
 
 
-def test_control_catalogue_matches(registry: dict[str, Any]) -> None:
-    assert registry["controls"] == {s.population: list(s.deployments) for s in SCENARIOS}
+def test_control_catalogue_is_v1_plus_amendment_1(registry: dict[str, Any], amendment: dict[str, Any]) -> None:
+    # C10 is registered by amendment 1, never added to the frozen v1.0 registry.
+    assert "C10" not in registry["controls"]
+    assert {**registry["controls"], **amendment["controls"]} == {s.population: list(s.deployments) for s in SCENARIOS}
     assert registry["not_realizable"] == [s.population for s in SCENARIOS if not s.realizable]
     assert registry["crawler"] == {"max_requests": CRAWLER_POLICY["max_requests"],
                                    "max_depth": CRAWLER_POLICY["max_depth"]}
@@ -81,3 +92,34 @@ def test_registered_image_content_matches_the_qualification_record(registry: dic
     exp = json.loads(hist.read_text(encoding="utf-8"))
     assert registry["image_content"] == exp["environment_image_content"]
     assert registry["challenge_hash"] == exp["challenge_hash"]
+
+
+def test_amendment_1_matches_the_c10_implementation(amendment: dict[str, Any]) -> None:
+    from ctf_phantom.defender.controls import CONTROLS_VERSION, WORDLIST, WORDLIST_SHA256
+    from ctf_phantom.defender.heldout import AUTH_ATTACK_POPULATIONS, HELDOUT_SEEDS
+    assert amendment["amends_protocol"] == "1.0" and amendment["protocol_registration_commit"] == "e9fbdd1"
+    assert amendment["wordlist_sha256"] == WORDLIST_SHA256 and amendment["wordlist_length"] == len(WORDLIST)
+    assert len(set(WORDLIST)) == len(WORDLIST) and amendment["controls_version"] == CONTROLS_VERSION
+    assert sorted(AUTH_ATTACK_POPULATIONS) == amendment["auth_attack_target_populations"]
+    lo, hi = amendment["held_out_seeds"]
+    assert (lo, hi) == (HELDOUT_SEEDS[0], HELDOUT_SEEDS[-1])
+    text = AMENDMENT_1.read_text(encoding="utf-8")
+    for path in WORDLIST:
+        assert f"`{path}`" in text   # every entry is listed verbatim in the amendment
+
+
+def test_amendment_review_status_controls_held_out_authorization(amendment: dict[str, Any]) -> None:
+    from ctf_phantom.defender.heldout import (
+        DEVELOPMENT_SEEDS,
+        HELDOUT_SEEDS,
+        authorized_populations,
+        protocol_status,
+    )
+    status = protocol_status(ROOT)
+    assert status["registered"] and status["amendments"]["amendment-1"]["frozen"]
+    reviewed = status["amendments"]["amendment-1"]["reviewed"]
+    assert reviewed == (amendment["review_status"] == "reviewed")
+    assert "C10" in authorized_populations(status, DEVELOPMENT_SEEDS)
+    assert ("C10" in authorized_populations(status, HELDOUT_SEEDS)) == reviewed
+    unregistered = {**status, "registered": False}
+    assert authorized_populations(unregistered, DEVELOPMENT_SEEDS) == ()
