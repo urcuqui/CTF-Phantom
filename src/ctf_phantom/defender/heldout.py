@@ -59,7 +59,8 @@ from ctf_phantom.defender.exploration import control_streams, parity_reference, 
 from ctf_phantom.paths import project_root
 
 PROTOCOL = Path("docs/research/phase-7a-detector-evaluation-protocol.md")
-AMENDMENTS = {"amendment-1": Path("docs/research/phase-7a-protocol-amendment-1-c10.md")}
+AMENDMENTS = {"amendment-1": Path("docs/research/phase-7a-protocol-amendment-1-c10.md"),
+              "amendment-2": Path("docs/research/phase-7a-protocol-amendment-2-heldout-rerun.md")}
 HELDOUT_SEEDS = tuple(range(1000, 1020))
 DEVELOPMENT_SEEDS = tuple(range(0, 5))
 V1_POPULATIONS = ("C1", "C2", "C4", "C5", "C6", "C7", "C8", "C9")
@@ -190,6 +191,7 @@ def run(out: Path, *, seeds: Sequence[int], populations: Sequence[str], parity_f
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     plan = cells(populations, seeds)
+    seen_refs: set[str] = set()
     with (out / "metadata.jsonl").open("w", encoding="utf-8") as meta_fh, \
             (out / "decisions.jsonl").open("w", encoding="utf-8") as dec_fh:
         for cell in plan:
@@ -206,6 +208,9 @@ def run(out: Path, *, seeds: Sequence[int], populations: Sequence[str], parity_f
                 continue
             (stream,) = control_streams([ctl], challenge, stream_key=key)
             ref = stream.result.stream_ref
+            if ref in seen_refs or (out / "raw" / f"{ref}.log").exists():
+                raise RefusedError(f"stream_ref collision for {cell}; refusing to overwrite evidence")
+            seen_refs.add(ref)
             (out / "raw" / f"{ref}.log").write_text("\n".join(ctl.lines) + "\n", encoding="utf-8")
             (out / "events" / f"{ref}.json").write_text(detector_input(stream.result).model_dump_json(),
                                                         encoding="utf-8")
@@ -251,12 +256,16 @@ def analyze(out: Path) -> dict[str, Any]:
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     metas = [json.loads(ln) for ln in (out / "metadata.jsonl").read_text(encoding="utf-8").splitlines() if ln]
     decisions: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    duplicates = 0
     for ln in (out / "decisions.jsonl").read_text(encoding="utf-8").splitlines():
         if ln:
             d = json.loads(ln)
+            duplicates += d["detector_id"] in decisions[d["stream_ref"]]
             decisions[d["stream_ref"]][d["detector_id"]] = d
     groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for m in metas:
+        if m["execution_valid"] and not (out / "events" / f"{m['stream_ref']}.json").is_file():
+            m = {**m, "quality": {"passes": False, "reasons": [*m["quality"]["reasons"], "evidence_missing"]}}
         groups[(m["deployment"], m["population"])].append(m)
     table = []
     for (deployment, population), group in sorted(groups.items(), key=lambda kv: (kv[0][0], int(kv[0][1][1:]))):
@@ -303,7 +312,15 @@ def analyze(out: Path) -> dict[str, Any]:
                                        for m in metas if m["execution_valid"]),
         "egress_blocked_all": all(m.get("egress_blocked") is True for m in metas if m["execution_valid"]),
         "invalid_executions": sum(not m["execution_valid"] for m in metas),
+        "stream_refs_unique": len({m["stream_ref"] for m in metas if m["execution_valid"]})
+        == sum(m["execution_valid"] for m in metas),
+        "evidence_files_complete": all((out / "raw" / f"{m['stream_ref']}.log").is_file()
+                                       and (out / "events" / f"{m['stream_ref']}.json").is_file()
+                                       for m in metas if m["execution_valid"]),
+        "decisions_per_stream": sorted({len(v) for v in decisions.values()}),
+        "decision_records": sum(len(v) for v in decisions.values()),
         "failed_cells": [f"{r['population']}/{r['deployment']}" for r in table if r["cell_failed"]],
+        "duplicate_decision_records": duplicates,
     }
     summary = {"manifest": {k: manifest[k] for k in ("git", "protocol", "seeds", "populations", "controls_version",
                                                       "detectors", "schema_version", "adapter_version",

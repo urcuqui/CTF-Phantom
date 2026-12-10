@@ -78,10 +78,14 @@ def control_streams(runs: Iterable[ControlRun], challenge: Challenge, *,
                     stream_key: bytes | None = None) -> list[LabelledStream]:
     tokens = scrub_tokens(challenge)
     out = []
-    for i, run in enumerate(runs):
+    for run in runs:
         lab = run.label
+        # The label identifies the (backend, population, deployment, seed) cell, so stream refs are unique
+        # across separate calls too (a list index is not: it restarts at 0 per call). It is hashed with the
+        # key, so the ref stays opaque.
+        label = f"ctl:{lab.backend}:{lab.population}:{lab.deployed_variant}:{lab.seed}"
         result = adapt_lines(run.lines, phantom_001_profile(challenge, lab.deployed_variant),
-                             stream_label=f"ctl-{lab.backend}-{i}", stream_key=stream_key, scrub_tokens=tokens)
+                             stream_label=label, stream_key=stream_key, scrub_tokens=tokens)
         visit = any(c in ("canary_visit", "decoy_visit") for c in lab.event_categories)
         meta = evaluation_metadata(result, source_type=CONTROL, population=lab.population,
                                    scenario_id=lab.scenario_id, deployed_variant=lab.deployed_variant, seed=lab.seed,

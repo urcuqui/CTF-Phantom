@@ -123,3 +123,12 @@ def test_amendment_review_status_controls_held_out_authorization(amendment: dict
     assert ("C10" in authorized_populations(status, HELDOUT_SEEDS)) == reviewed
     unregistered = {**status, "registered": False}
     assert authorized_populations(unregistered, DEVELOPMENT_SEEDS) == ()
+
+
+def test_amendment_2_is_frozen_procedural_and_keeps_registered_seeds(registry: dict[str, Any]) -> None:
+    from ctf_phantom.defender.heldout import protocol_status
+    text = (ROOT / "docs" / "research" / "phase-7a-protocol-amendment-2-heldout-rerun.md").read_text(encoding="utf-8")
+    status = protocol_status(ROOT)["amendments"]["amendment-2"]
+    assert status["present"] and status["frozen"]
+    assert "1000–1019" in text and "phase7a_heldout_controls_v2" in text
+    assert registry["sampling"]["control_seeds"] == [1000, 1019]   # unchanged by amendment 2

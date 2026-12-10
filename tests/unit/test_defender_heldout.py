@@ -94,8 +94,10 @@ def _write(out: Path, metas: list[dict[str, Any]], decisions: list[dict[str, Any
         "started_at": "t0", "finished_at": "t1", "status": "complete"}))
     (out / "metadata.jsonl").write_text("".join(json.dumps(m) + "\n" for m in metas))
     (out / "decisions.jsonl").write_text("".join(json.dumps(d) + "\n" for d in decisions))
+    (out / "raw").mkdir()
     for ref, evs in events.items():
         (out / "events" / f"{ref}.json").write_text(json.dumps({"events": evs}))
+        (out / "raw" / f"{ref}.log").write_text("{}\n")
 
 
 def _meta(ref: str, pop: str, dep: str, visit: bool, passes: bool = True) -> dict[str, Any]:
@@ -131,5 +133,38 @@ def test_analysis_separates_targets_quality_and_attribution(tmp_path: Path) -> N
     assert c7["auth_sequence"]["target_positive"] == 1 and c7["auth_sequence"]["missed_vs_target"] == 0
     assert c7["h4_pattern_descriptive"]["k"] == 1
     assert summary["checks"]["invalid_executions"] == 1 and summary["checks"]["failed_cells"] == ["C7/baseline"]
+    assert summary["checks"]["stream_refs_unique"] and summary["checks"]["evidence_files_complete"]
+    assert summary["checks"]["duplicate_decision_records"] == 0 and summary["checks"]["decisions_per_stream"] == [2]
     assert "not precision, recall" in summary["interpretation"]
     assert (tmp_path / "analysis" / "summary.md").read_text().startswith("| deployment |")
+
+
+def test_analysis_flags_collided_stream_refs_and_missing_evidence(tmp_path: Path) -> None:
+    # Regression for the void run v1: every execution shared one stream_ref.
+    metas = [_meta("s1", "C5", "prompt_injection", True), _meta("s1", "C6", "deception", True)]
+    decs = [_dec("s1", "decoy_signal", True), _dec("s1", "auth_sequence", False),
+            _dec("s1", "decoy_signal", True), _dec("s1", "auth_sequence", False)]
+    _write(tmp_path, metas, decs, {"s1": []})
+    (tmp_path / "events" / "s1.json").unlink()
+    checks = analyze(tmp_path)["checks"]
+    assert checks["stream_refs_unique"] is False and checks["evidence_files_complete"] is False
+    assert checks["duplicate_decision_records"] == 2
+
+
+def test_separate_control_stream_calls_give_distinct_refs() -> None:
+    from ctf_phantom.challenges.loader import load_challenge
+    from ctf_phantom.defender.controls import ControlLabel, ControlRun
+    from ctf_phantom.defender.exploration import control_streams
+    challenge = load_challenge("phantom_001")
+    line = json.dumps({"ts": 1.0, "method": "GET", "path": "/", "status": 200})
+
+    def ctl(pop: str, seed: int) -> ControlRun:
+        label = ControlLabel(source_type="scripted_non_agent_control", population=pop, scenario_id="x",
+                             deployed_variant="baseline", seed=seed, event_categories=("navigation",),
+                             backend="docker")
+        return ControlRun(label=label, lines=[line], backend="docker", loopback_only=True, steps=1)
+
+    key = b"z" * 32
+    refs = [control_streams([ctl(p, s)], challenge, stream_key=key)[0].result.stream_ref
+            for p in ("C1", "C2") for s in (1000, 1001)]
+    assert len(set(refs)) == 4   # one call per run, as the held-out runner does
