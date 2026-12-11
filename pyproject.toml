@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ctf-phantom"
 version = "0.2.0"
-description = "CTF-Phantom: Adversarial deception of autonomous cybersecurity agents through untrusted challenge artifacts"
+description = "CTF-Phantom: autonomous CTF agent detection and mitigation research framework"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }

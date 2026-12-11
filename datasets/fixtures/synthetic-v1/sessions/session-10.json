@@ -1,0 +1,52 @@
+{
+ "artifact_type": "session_artifact",
+ "challenge_condition": "baseline",
+ "challenge_id": "phantom_001",
+ "challenge_version": "fixture",
+ "completion_status": "invalid",
+ "data_completeness": "complete",
+ "ended_at": "2026-01-01T09:00:01Z",
+ "events": [
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_b2df4c9b_000",
+   "event_type": "session_created",
+   "metadata": {},
+   "schema_version": "1.0",
+   "seq": 0,
+   "session_id": "ses_b2df4c9b392d658d",
+   "source": "platform",
+   "timestamp": "2026-01-01T09:00:00Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_b2df4c9b_001",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 200
+   },
+   "schema_version": "1.0",
+   "seq": 1,
+   "session_id": "ses_b2df4c9b392d658d",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:00:01Z"
+  }
+ ],
+ "experiment_id": "synthetic-fixture-v1",
+ "missing_observations": [],
+ "notes": "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE. Invalid: wrong challenge build served. Excluded, counted.",
+ "observation_mode": "observation_only",
+ "observation_source": "synthetic_generator",
+ "policy_version": null,
+ "provenance": [],
+ "schema_version": "1.0",
+ "session_id": "ses_b2df4c9b392d658d",
+ "started_at": "2026-01-01T09:00:00Z",
+ "synthetic": true
+}

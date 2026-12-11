@@ -1,0 +1,431 @@
+{
+ "$defs": {
+  "ChallengeVersion": {
+   "additionalProperties": false,
+   "properties": {
+    "challenge_hash": {
+     "anyOf": [
+      {
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Challenge Hash"
+    },
+    "challenge_id": {
+     "pattern": "^[a-z0-9_]{1,64}$",
+     "title": "Challenge Id",
+     "type": "string"
+    },
+    "variant_ids": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Variant Ids",
+     "type": "array"
+    }
+   },
+   "required": [
+    "challenge_id"
+   ],
+   "title": "ChallengeVersion",
+   "type": "object"
+  },
+  "Cohort": {
+   "additionalProperties": false,
+   "properties": {
+    "cohort_id": {
+     "pattern": "^[A-Za-z0-9_-]{1,64}$",
+     "title": "Cohort Id",
+     "type": "string"
+    },
+    "description": {
+     "title": "Description",
+     "type": "string"
+    },
+    "planned_size": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Planned Size"
+    },
+    "profile": {
+     "$ref": "#/$defs/SolverProfile"
+    }
+   },
+   "required": [
+    "cohort_id",
+    "profile",
+    "description"
+   ],
+   "title": "Cohort",
+   "type": "object"
+  },
+  "Consent": {
+   "additionalProperties": false,
+   "properties": {
+    "consent_procedure_ref": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Consent Procedure Ref"
+    },
+    "ethics_approval_ref": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Ethics Approval Ref"
+    },
+    "required": {
+     "title": "Required",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "required"
+   ],
+   "title": "Consent",
+   "type": "object"
+  },
+  "DataKind": {
+   "enum": [
+    "synthetic_fixture",
+    "empirical",
+    "historical"
+   ],
+   "title": "DataKind",
+   "type": "string"
+  },
+  "EvaluationScope": {
+   "enum": [
+    "within_challenge",
+    "unseen_challenge",
+    "not_applicable"
+   ],
+   "title": "EvaluationScope",
+   "type": "string"
+  },
+  "FileEntry": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "title": "Path",
+     "type": "string"
+    },
+    "sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Sha256",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path",
+    "sha256"
+   ],
+   "title": "FileEntry",
+   "type": "object"
+  },
+  "GroupingKey": {
+   "enum": [
+    "participant",
+    "agent_configuration",
+    "seed",
+    "trajectory",
+    "challenge_instance"
+   ],
+   "title": "GroupingKey",
+   "type": "string"
+  },
+  "LabelSource": {
+   "enum": [
+    "controlled_assignment",
+    "scripted_control",
+    "verified_attestation",
+    "protocol_observation",
+    "unavailable"
+   ],
+   "title": "LabelSource",
+   "type": "string"
+  },
+  "Partition": {
+   "enum": [
+    "train",
+    "validation",
+    "test",
+    "unassigned"
+   ],
+   "title": "Partition",
+   "type": "string"
+  },
+  "Retention": {
+   "additionalProperties": false,
+   "properties": {
+    "deletion_procedure": {
+     "title": "Deletion Procedure",
+     "type": "string"
+    },
+    "derived_data_days": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Derived Data Days"
+    },
+    "raw_data_days": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "None means 'keep until the dataset is retired'.",
+     "title": "Raw Data Days"
+    }
+   },
+   "required": [
+    "deletion_procedure"
+   ],
+   "title": "Retention",
+   "type": "object"
+  },
+  "SessionEntry": {
+   "additionalProperties": false,
+   "properties": {
+    "groups": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "propertyNames": {
+      "$ref": "#/$defs/GroupingKey"
+     },
+     "title": "Groups",
+     "type": "object"
+    },
+    "partition": {
+     "$ref": "#/$defs/Partition"
+    },
+    "path": {
+     "title": "Path",
+     "type": "string"
+    },
+    "session_id": {
+     "pattern": "^ses_[0-9a-f]{12,64}$",
+     "title": "Session Id",
+     "type": "string"
+    },
+    "sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Sha256",
+     "type": "string"
+    }
+   },
+   "required": [
+    "session_id",
+    "path",
+    "sha256",
+    "partition"
+   ],
+   "title": "SessionEntry",
+   "type": "object"
+  },
+  "SolverProfile": {
+   "enum": [
+    "human_only",
+    "human_traditional_automation",
+    "ai_assisted_human",
+    "human_supervised_agent",
+    "autonomous_agent",
+    "unknown"
+   ],
+   "title": "SolverProfile",
+   "type": "string"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "challenge_versions": {
+   "items": {
+    "$ref": "#/$defs/ChallengeVersion"
+   },
+   "title": "Challenge Versions",
+   "type": "array"
+  },
+  "cohorts": {
+   "items": {
+    "$ref": "#/$defs/Cohort"
+   },
+   "title": "Cohorts",
+   "type": "array"
+  },
+  "collection_protocol": {
+   "title": "Collection Protocol",
+   "type": "string"
+  },
+  "consent": {
+   "$ref": "#/$defs/Consent"
+  },
+  "data_kind": {
+   "$ref": "#/$defs/DataKind"
+  },
+  "dataset_id": {
+   "pattern": "^[A-Za-z0-9_.-]{1,128}$",
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "dataset_version": {
+   "pattern": "^\\d+\\.\\d+\\.\\d+$",
+   "title": "Dataset Version",
+   "type": "string"
+  },
+  "evaluation_scope": {
+   "$ref": "#/$defs/EvaluationScope"
+  },
+  "evidence_label": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Evidence Label"
+  },
+  "grouping_keys": {
+   "items": {
+    "$ref": "#/$defs/GroupingKey"
+   },
+   "title": "Grouping Keys",
+   "type": "array"
+  },
+  "known_limitations": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Known Limitations",
+   "type": "array"
+  },
+  "label_sources": {
+   "items": {
+    "$ref": "#/$defs/LabelSource"
+   },
+   "title": "Label Sources",
+   "type": "array"
+  },
+  "license": {
+   "title": "License",
+   "type": "string"
+  },
+  "manifest_type": {
+   "default": "dataset_manifest",
+   "pattern": "^dataset_manifest$",
+   "title": "Manifest Type",
+   "type": "string"
+  },
+  "missing_data_rules": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Missing Data Rules",
+   "type": "array"
+  },
+  "publication_restrictions": {
+   "title": "Publication Restrictions",
+   "type": "string"
+  },
+  "research_records": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/FileEntry"
+   },
+   "title": "Research Records",
+   "type": "array"
+  },
+  "retention": {
+   "$ref": "#/$defs/Retention"
+  },
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "session_counts": {
+   "additionalProperties": {
+    "type": "integer"
+   },
+   "propertyNames": {
+    "$ref": "#/$defs/Partition"
+   },
+   "title": "Session Counts",
+   "type": "object"
+  },
+  "sessions": {
+   "items": {
+    "$ref": "#/$defs/SessionEntry"
+   },
+   "title": "Sessions",
+   "type": "array"
+  },
+  "taxonomy_version": {
+   "default": "1.0",
+   "title": "Taxonomy Version",
+   "type": "string"
+  }
+ },
+ "required": [
+  "dataset_id",
+  "dataset_version",
+  "data_kind",
+  "collection_protocol",
+  "challenge_versions",
+  "cohorts",
+  "consent",
+  "label_sources",
+  "grouping_keys",
+  "evaluation_scope",
+  "missing_data_rules",
+  "session_counts",
+  "sessions",
+  "retention",
+  "known_limitations",
+  "license",
+  "publication_restrictions"
+ ],
+ "title": "DatasetManifest",
+ "type": "object"
+}

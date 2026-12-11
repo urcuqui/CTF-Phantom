@@ -2,6 +2,14 @@
 
 **Adversarial Deception of Autonomous Cybersecurity Agents Through Untrusted Challenge Artifacts**
 
+> **Version 1 (historical record).** The current proposal is
+> [research-proposal-v2.md](research-proposal-v2.md) (2026-12-10). Its primary question is how
+> autonomous AI agents can be detected and mitigated in CTF environments without compromising
+> the legitimate human learning experience. This version is kept unchanged as the original
+> record: its research questions, hypotheses and Phase 1 design still describe the
+> susceptibility work they were written for. Nothing in v2 reinterprets results obtained under
+> this version.
+
 > **Direction update (2026-12-02).** The project is now organised into two research tracks:
 > (A) autonomous agents solving CTFs and (B) detection, deception and containment of AI-assisted
 > CTF solving, evaluated from challenge-side observations only. RQ1–RQ4 below belong to Track A;

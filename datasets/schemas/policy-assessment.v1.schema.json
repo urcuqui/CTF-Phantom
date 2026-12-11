@@ -1,0 +1,152 @@
+{
+ "$defs": {
+  "AssessmentState": {
+   "enum": [
+    "no_policy_concern_identified",
+    "review_required",
+    "insufficient_evidence",
+    "policy_concern_confirmed_by_authorized_review",
+    "dismissed"
+   ],
+   "title": "AssessmentState",
+   "type": "string"
+  },
+  "EvidenceKind": {
+   "enum": [
+    "observable_event",
+    "session_artifact",
+    "raw_log_record",
+    "dataset_artifact",
+    "research_record"
+   ],
+   "title": "EvidenceKind",
+   "type": "string"
+  },
+  "EvidenceLayer": {
+   "enum": [
+    "platform_observable",
+    "research_oracle"
+   ],
+   "title": "EvidenceLayer",
+   "type": "string"
+  },
+  "EvidenceRef": {
+   "additionalProperties": false,
+   "description": "A reference, not a copy: the referenced content stays where it was recorded.",
+   "properties": {
+    "kind": {
+     "$ref": "#/$defs/EvidenceKind"
+    },
+    "layer": {
+     "$ref": "#/$defs/EvidenceLayer",
+     "default": "platform_observable"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "maxLength": 500,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    },
+    "ref": {
+     "description": "Identifier or relative path of the referenced item.",
+     "maxLength": 256,
+     "minLength": 1,
+     "pattern": "^[A-Za-z0-9_.:/#-]+$",
+     "title": "Ref",
+     "type": "string"
+    },
+    "sha256": {
+     "anyOf": [
+      {
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sha256"
+    }
+   },
+   "required": [
+    "kind",
+    "ref"
+   ],
+   "title": "EvidenceRef",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "detector_ref": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Detector Ref"
+  },
+  "ground_truth_available": {
+   "default": false,
+   "description": "Always False operationally: a platform has no oracle labels.",
+   "title": "Ground Truth Available",
+   "type": "boolean"
+  },
+  "observed_evidence": {
+   "items": {
+    "$ref": "#/$defs/EvidenceRef"
+   },
+   "title": "Observed Evidence",
+   "type": "array"
+  },
+  "policy_id": {
+   "title": "Policy Id",
+   "type": "string"
+  },
+  "policy_version": {
+   "title": "Policy Version",
+   "type": "string"
+  },
+  "review_status": {
+   "title": "Review Status",
+   "type": "string"
+  },
+  "session_id": {
+   "title": "Session Id",
+   "type": "string"
+  },
+  "state": {
+   "$ref": "#/$defs/AssessmentState"
+  },
+  "uncertainty": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Uncertainty",
+   "type": "array"
+  }
+ },
+ "required": [
+  "session_id",
+  "policy_id",
+  "policy_version",
+  "state",
+  "detector_ref",
+  "observed_evidence",
+  "uncertainty",
+  "review_status"
+ ],
+ "title": "PolicyAssessment",
+ "type": "object"
+}

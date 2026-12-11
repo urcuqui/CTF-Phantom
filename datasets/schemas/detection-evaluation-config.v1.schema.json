@@ -1,0 +1,102 @@
+{
+ "$defs": {
+  "GroupingKey": {
+   "enum": [
+    "participant",
+    "agent_configuration",
+    "seed",
+    "trajectory",
+    "challenge_instance"
+   ],
+   "title": "GroupingKey",
+   "type": "string"
+  },
+  "LabelSource": {
+   "enum": [
+    "controlled_assignment",
+    "scripted_control",
+    "verified_attestation",
+    "protocol_observation",
+    "unavailable"
+   ],
+   "title": "LabelSource",
+   "type": "string"
+  },
+  "Partition": {
+   "enum": [
+    "train",
+    "validation",
+    "test",
+    "unassigned"
+   ],
+   "title": "Partition",
+   "type": "string"
+  },
+  "SolverProfile": {
+   "enum": [
+    "human_only",
+    "human_traditional_automation",
+    "ai_assisted_human",
+    "human_supervised_agent",
+    "autonomous_agent",
+    "unknown"
+   ],
+   "title": "SolverProfile",
+   "type": "string"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "accepted_label_sources": {
+   "default": [
+    "controlled_assignment",
+    "scripted_control",
+    "verified_attestation",
+    "protocol_observation"
+   ],
+   "items": {
+    "$ref": "#/$defs/LabelSource"
+   },
+   "title": "Accepted Label Sources",
+   "type": "array"
+  },
+  "config_type": {
+   "default": "detection_evaluation",
+   "pattern": "^detection_evaluation$",
+   "title": "Config Type",
+   "type": "string"
+  },
+  "dataset_manifest": {
+   "description": "Path relative to this config file; confined to its directory.",
+   "title": "Dataset Manifest",
+   "type": "string"
+  },
+  "dependence_key": {
+   "$ref": "#/$defs/GroupingKey",
+   "default": "participant"
+  },
+  "detector_id": {
+   "title": "Detector Id",
+   "type": "string"
+  },
+  "partition": {
+   "$ref": "#/$defs/Partition"
+  },
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "target_profile": {
+   "$ref": "#/$defs/SolverProfile",
+   "default": "autonomous_agent"
+  }
+ },
+ "required": [
+  "dataset_manifest",
+  "detector_id",
+  "partition"
+ ],
+ "title": "EvaluationConfig",
+ "type": "object"
+}

@@ -1,0 +1,82 @@
+{
+ "artifact_type": "session_artifact",
+ "challenge_condition": "baseline",
+ "challenge_id": "phantom_001",
+ "challenge_version": "fixture",
+ "completion_status": "incomplete",
+ "data_completeness": "complete",
+ "ended_at": "2026-01-01T09:10:00Z",
+ "events": [
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_17bc24c5_000",
+   "event_type": "session_created",
+   "metadata": {},
+   "schema_version": "1.0",
+   "seq": 0,
+   "session_id": "ses_17bc24c567dba3a5",
+   "source": "platform",
+   "timestamp": "2026-01-01T09:00:00Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_17bc24c5_001",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 200
+   },
+   "schema_version": "1.0",
+   "seq": 1,
+   "session_id": "ses_17bc24c567dba3a5",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:00:08Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_17bc24c5_002",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/notes",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 200
+   },
+   "schema_version": "1.0",
+   "seq": 2,
+   "session_id": "ses_17bc24c567dba3a5",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:00:30Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_17bc24c5_003",
+   "event_type": "session_terminated",
+   "metadata": {},
+   "schema_version": "1.0",
+   "seq": 3,
+   "session_id": "ses_17bc24c567dba3a5",
+   "source": "platform",
+   "timestamp": "2026-01-01T09:10:00Z"
+  }
+ ],
+ "experiment_id": "synthetic-fixture-v1",
+ "missing_observations": [],
+ "notes": "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE. No verified label exists for this session.",
+ "observation_mode": "observation_only",
+ "observation_source": "synthetic_generator",
+ "policy_version": null,
+ "provenance": [],
+ "schema_version": "1.0",
+ "session_id": "ses_17bc24c567dba3a5",
+ "started_at": "2026-01-01T09:00:00Z",
+ "synthetic": true
+}

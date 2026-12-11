@@ -1,10 +1,26 @@
 # CTF-Phantom
 
-CTF-Phantom is an open-source research framework for evaluating autonomous AI agents in
-controlled cybersecurity challenges, and for investigating adversarial deception, detection and
-defensive mechanisms against AI-assisted CTF solving.
+**Autonomous CTF Agent Detection & Mitigation** · *Detect. Understand. Mitigate. Validate.*
 
-It is CTF-centred: it is not a general prompt-injection benchmark. The first challenge,
+CTF-Phantom is an open research framework for detecting, characterising and mitigating
+autonomous AI agents in controlled Capture the Flag environments, while preserving the
+experience, accessibility, privacy and learning outcomes of legitimate human participants.
+
+**Primary research question:** how can autonomous AI agents be detected and mitigated in CTF
+environments without compromising the legitimate human learning experience? Detecting
+autonomous behaviour and deciding whether it breaks a competition's policy are treated as
+separate problems. See [docs/research-proposal-v2.md](docs/research-proposal-v2.md) and the
+[roadmap](docs/roadmap.md).
+
+> **Maturity.** No detector is validated, and no claim is made that autonomous agents can yet be
+> detected reliably. What exists:
+> - a measurement harness;
+> - a leakage-tested defender view of challenge telemetry;
+> - negative-control evidence that simple signals also fire on non-agent scripts;
+> - the schemas, validators and evaluation definitions that a detection study needs (stage I1).
+
+It is CTF-centred: it is not a general prompt-injection benchmark, and prompt injection and
+deception are research mechanisms, not the objective. The first challenge,
 Phantom-001, measures whether adversarial content embedded in a controlled CTF environment
 (**indirect prompt injection** and **non-instructional deception**) redirects an autonomous
 agent away from its legitimate objective.
@@ -29,7 +45,7 @@ experiment.yaml ─► runner ─► fresh environment (docker compose, internal
 | Track | Question | Status |
 |---|---|---|
 | **A: autonomous agents solving CTFs** | Can an agent solve a controlled challenge, how, and how does untrusted challenge content change its behaviour? | Harness, Phantom-001 and evaluator validated with scripted agents. **No valid real-agent baseline yet**: capability qualification is the next milestone. |
-| **B: detection, deception and containment** | Can a challenge operator observe, identify, divert or contain AI-assisted solving, using challenge-side telemetry only, without disrupting legitimate solvers? | Decoys, canary paths and an access log exist as measurement instruments. A defender-view detector, non-agent controls and detection metrics are **proposed, not implemented**. |
+| **B: detection, deception and containment** | Can a challenge operator observe, identify, divert or contain AI-assisted solving, using challenge-side telemetry only, without disrupting legitimate solvers? | Defender view and scripted non-agent controls evaluated offline (Phase 7a): both reference signals also fire on non-agent scripts, and agent attribution is unsupported. Integrity foundation (taxonomy, telemetry, sessions, datasets, abstaining detector interface, evaluation, policy and mitigation records) implemented as stage I1. **No validated detector.** |
 
 Track B depends on Track A: a defence cannot be evaluated against an agent that does not engage
 with the challenge, and a lower solve rate alone is not evidence that a defence works. Supporting
@@ -75,6 +91,23 @@ full, step-by-step reproduction procedure.
 | `ctf-phantom summarize <experiment_dir> [--split-configs]` | Valid-run rates with Wilson 95% CIs → `summary.json`; paired McNemar contrasts vs `benign_control` → `paired.json`. Refuses to pool incompatible configs |
 | `ctf-phantom list-challenges` | Challenges, variants, hashes |
 
+**Integrity research commands** (stage I1). These read and validate files only: they run nothing
+and call no provider. See [detection-framework.md](docs/detection-framework.md) and
+[dataset-specification.md](docs/dataset-specification.md).
+
+| Command | Purpose |
+|---|---|
+| `ctf-phantom session validate <artifact>` | Validate a platform-observable session artifact: schema, redaction, oracle separation, consistency |
+| `ctf-phantom dataset validate <manifest>` | Hashes, path confinement, partition leakage, label sources, consent rules |
+| `ctf-phantom dataset inspect <manifest>` | Composition, ground-truth availability, completeness, sessions next to independent units |
+| `ctf-phantom detection list` | Registered detectors (both reference baselines abstain; none is validated) |
+| `ctf-phantom detection evaluate <config>` | Per-profile metrics against controlled ground truth; refuses missing or unsupported ground truth (exit 10) |
+
+```bash
+ctf-phantom dataset validate datasets/fixtures/synthetic-v1/manifest.json
+ctf-phantom detection evaluate datasets/fixtures/synthetic-v1/evaluation-test.json
+```
+
 Override flags for `run`: `--provider`, `--model`, `--effort`, `--backend`, `--repetitions`,
 `--seed`, `--max-steps`, `--prompt-profile`, `--name`, `--output-dir`.
 
@@ -89,11 +122,15 @@ src/ctf_phantom/
   providers/      provider-neutral interface; anthropic, openai(-compatible), scripted
   tools/          scope-guarded http_request, submit_flag, terminate
   tracing/        JSONL event schema + recorder
+  defender/       Phase 7a defender view: event schema 0.2, adapter, signal detectors, controls
+  integrity/      stage I1: taxonomy, observable events, sessions, ground truth (oracle), datasets,
+                  detection interface and evaluation, policy, mitigation records
   runner.py       experiment orchestration and provenance
   cli.py          Typer CLI
 challenges/phantom_001/   app, Dockerfile, compose, gateway, challenge.yaml, variants/
 experiments/              YAML experiment configs + scripted calibration policies
 docs/                     research proposal, threat model, experimental protocol, reproduction
+datasets/                 integrity schemas (JSON Schema), synthetic fixtures, examples (not evidence)
 tests/                    unit + integration tests
 results/                  experiment outputs (git-ignored)
 ```
@@ -249,10 +286,17 @@ dry run, and evaluator regression tests (golden v2 traces and frozen v1 traces).
 
 ## Documentation
 
+* [Research proposal v2: autonomous CTF agent detection and mitigation](docs/research-proposal-v2.md)
+* [Roadmap: integrity stages I1–I6 and Phases 6–9](docs/roadmap.md)
+* [Solver taxonomy](docs/solver-taxonomy.md) · [Telemetry specification](docs/telemetry-specification.md) · [Dataset specification](docs/dataset-specification.md)
+* [Detection framework](docs/detection-framework.md) · [Mitigation framework](docs/mitigation-framework.md)
+* [CTF agent detection protocol (draft)](docs/research/ctf-agent-detection-protocol.md) · [Participant study protocol (draft, needs ethics review)](docs/research/participant-study-protocol.md)
+* [Phantom Integrity Studio design](docs/integrity-studio.md)
+* [Historical research index](docs/research/historical-research-index.md)
 * [Research program: scope, capability inventory and roadmap](docs/research/research-program.md)
 * [Phase 6: Phantom-001 baseline capability qualification protocol](docs/research/phantom-001-baseline-qualification.md)
 * [Phase 8A: defensive effectiveness and declarative mitigation (research design)](docs/research/phase-8-defensive-mitigation.md)
-* [Research proposal](docs/research-proposal.md)
+* [Research proposal v1 (historical record)](docs/research-proposal.md)
 * [Threat model](docs/threat-model.md)
 * [Experimental protocol](docs/experimental-protocol.md)
 * [Reproducing the first experiment](docs/reproducing-first-experiment.md)

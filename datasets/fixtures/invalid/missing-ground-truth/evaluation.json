@@ -1,0 +1,7 @@
+{
+ "config_type": "detection_evaluation",
+ "dataset_manifest": "manifest.json",
+ "detector_id": "observable-signals",
+ "partition": "train",
+ "schema_version": "1.0"
+}

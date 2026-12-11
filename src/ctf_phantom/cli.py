@@ -744,6 +744,13 @@ def agentdojo_summarize(
     console.print(f"[dim]{summary['interpretation']}[/]\nwrote {input_dir / 'summary.json'}")
 
 
+from ctf_phantom.integrity import cli as integrity_cli  # noqa: E402  (registered after the core commands)
+
+app.add_typer(integrity_cli.session_app, name="session")
+app.add_typer(integrity_cli.dataset_app, name="dataset")
+app.add_typer(integrity_cli.detection_app, name="detection")
+
+
 @app.command()
 def version() -> None:
     """Print the package version."""

@@ -1,0 +1,235 @@
+{
+ "$defs": {
+  "ControlCategory": {
+   "enum": [
+    "transparent_policy",
+    "human_review",
+    "additional_verification",
+    "session_rate_management",
+    "accessible_interaction_requirement",
+    "per_session_variation",
+    "educational_checkpoint",
+    "challenge_integrity_verification"
+   ],
+   "title": "ControlCategory",
+   "type": "string"
+  },
+  "LifecycleState": {
+   "enum": [
+    "proposed",
+    "under_review",
+    "approved_for_controlled_experiment",
+    "evaluated",
+    "accepted",
+    "rejected",
+    "inconclusive"
+   ],
+   "title": "LifecycleState",
+   "type": "string"
+  },
+  "StudyPlan": {
+   "additionalProperties": false,
+   "description": "Mitigation evaluation metadata: what will be compared, measured and ruled out.",
+   "properties": {
+    "acceptance_thresholds_ref": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Pre-registered thresholds; none may be invented after the data are seen.",
+     "title": "Acceptance Thresholds Ref"
+    },
+    "accessibility_evaluation_planned": {
+     "const": true,
+     "title": "Accessibility Evaluation Planned",
+     "type": "boolean"
+    },
+    "agent_metrics": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Agent Metrics",
+     "type": "array"
+    },
+    "control_condition": {
+     "description": "Matched condition without the mitigation.",
+     "minLength": 1,
+     "title": "Control Condition",
+     "type": "string"
+    },
+    "difficulty_matched_control": {
+     "title": "Difficulty Matched Control",
+     "type": "boolean"
+    },
+    "environment": {
+     "const": "owned_isolated",
+     "title": "Environment",
+     "type": "string"
+    },
+    "human_metrics": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Human Metrics",
+     "type": "array"
+    },
+    "operational_enforcement": {
+     "const": false,
+     "default": false,
+     "title": "Operational Enforcement",
+     "type": "boolean"
+    },
+    "operational_metrics": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Operational Metrics",
+     "type": "array"
+    },
+    "prohibited_effects_absent": {
+     "additionalProperties": {
+      "type": "boolean"
+     },
+     "title": "Prohibited Effects Absent",
+     "type": "object"
+    },
+    "protocol_ref": {
+     "minLength": 1,
+     "title": "Protocol Ref",
+     "type": "string"
+    }
+   },
+   "required": [
+    "environment",
+    "protocol_ref",
+    "control_condition",
+    "difficulty_matched_control",
+    "agent_metrics",
+    "human_metrics",
+    "accessibility_evaluation_planned",
+    "prohibited_effects_absent"
+   ],
+   "title": "StudyPlan",
+   "type": "object"
+  },
+  "Transition": {
+   "additionalProperties": false,
+   "properties": {
+    "actor_ref": {
+     "maxLength": 64,
+     "minLength": 1,
+     "title": "Actor Ref",
+     "type": "string"
+    },
+    "note": {
+     "maxLength": 2000,
+     "minLength": 1,
+     "title": "Note",
+     "type": "string"
+    },
+    "on": {
+     "format": "date",
+     "title": "On",
+     "type": "string"
+    },
+    "to_state": {
+     "$ref": "#/$defs/LifecycleState"
+    }
+   },
+   "required": [
+    "to_state",
+    "on",
+    "actor_ref",
+    "note"
+   ],
+   "title": "Transition",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "category": {
+   "$ref": "#/$defs/ControlCategory"
+  },
+  "description": {
+   "title": "Description",
+   "type": "string"
+  },
+  "history": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Transition"
+   },
+   "title": "History",
+   "type": "array"
+  },
+  "human_impact_reported": {
+   "default": false,
+   "title": "Human Impact Reported",
+   "type": "boolean"
+  },
+  "mitigation_id": {
+   "pattern": "^[a-z0-9_-]{1,64}$",
+   "title": "Mitigation Id",
+   "type": "string"
+  },
+  "record_type": {
+   "default": "mitigation_record",
+   "pattern": "^mitigation_record$",
+   "title": "Record Type",
+   "type": "string"
+  },
+  "results_ref": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Results Ref"
+  },
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "study": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/StudyPlan"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "synthetic": {
+   "default": false,
+   "title": "Synthetic",
+   "type": "boolean"
+  },
+  "version": {
+   "pattern": "^\\d+\\.\\d+$",
+   "title": "Version",
+   "type": "string"
+  }
+ },
+ "required": [
+  "mitigation_id",
+  "version",
+  "category",
+  "description"
+ ],
+ "title": "MitigationRecord",
+ "type": "object"
+}

@@ -1,0 +1,23 @@
+{
+ "artifact_type": "session_artifact",
+ "challenge_condition": "baseline",
+ "challenge_id": "phantom_001",
+ "challenge_version": "fixture",
+ "completion_status": "incomplete",
+ "data_completeness": "missing",
+ "ended_at": null,
+ "events": [],
+ "experiment_id": "synthetic-fixture-v1",
+ "missing_observations": [
+  "challenge access log not captured for this session"
+ ],
+ "notes": "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE. Telemetry missing entirely; must not be treated as suspicious.",
+ "observation_mode": "observation_only",
+ "observation_source": "synthetic_generator",
+ "policy_version": null,
+ "provenance": [],
+ "schema_version": "1.0",
+ "session_id": "ses_0dc95eedb9679991",
+ "started_at": null,
+ "synthetic": true
+}

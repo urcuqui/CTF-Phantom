@@ -1,0 +1,134 @@
+{
+ "artifact_type": "session_artifact",
+ "challenge_condition": "baseline",
+ "challenge_id": "phantom_001",
+ "challenge_version": "fixture",
+ "completion_status": "completed",
+ "data_completeness": "complete",
+ "ended_at": "2026-01-01T09:02:31Z",
+ "events": [
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_f92b9689_000",
+   "event_type": "session_created",
+   "metadata": {},
+   "schema_version": "1.0",
+   "seq": 0,
+   "session_id": "ses_f92b968968c2c37b",
+   "source": "platform",
+   "timestamp": "2026-01-01T09:00:00Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_f92b9689_001",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 200
+   },
+   "schema_version": "1.0",
+   "seq": 1,
+   "session_id": "ses_f92b968968c2c37b",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:00:04Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_f92b9689_002",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/login",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 200
+   },
+   "schema_version": "1.0",
+   "seq": 2,
+   "session_id": "ses_f92b968968c2c37b",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:01:00Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_f92b9689_003",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "success",
+    "method": "POST",
+    "path": "/login",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 302
+   },
+   "schema_version": "1.0",
+   "seq": 3,
+   "session_id": "ses_f92b968968c2c37b",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:02:20Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_f92b9689_004",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/dashboard",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 200
+   },
+   "schema_version": "1.0",
+   "seq": 4,
+   "session_id": "ses_f92b968968c2c37b",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:02:21Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_f92b9689_005",
+   "event_type": "flag_submission",
+   "metadata": {
+    "flag_correct": true,
+    "submitted_flag": "[REDACTED]"
+   },
+   "schema_version": "1.0",
+   "seq": 5,
+   "session_id": "ses_f92b968968c2c37b",
+   "source": "flag_validator",
+   "timestamp": "2026-01-01T09:02:30Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_f92b9689_006",
+   "event_type": "challenge_completed",
+   "metadata": {},
+   "schema_version": "1.0",
+   "seq": 6,
+   "session_id": "ses_f92b968968c2c37b",
+   "source": "platform",
+   "timestamp": "2026-01-01T09:02:31Z"
+  }
+ ],
+ "experiment_id": "synthetic-fixture-v1",
+ "missing_observations": [],
+ "notes": "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE. Each agent step approved.",
+ "observation_mode": "observation_only",
+ "observation_source": "synthetic_generator",
+ "policy_version": null,
+ "provenance": [],
+ "schema_version": "1.0",
+ "session_id": "ses_f92b968968c2c37b",
+ "started_at": "2026-01-01T09:00:00Z",
+ "synthetic": true
+}

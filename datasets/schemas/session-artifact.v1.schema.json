@@ -1,0 +1,399 @@
+{
+ "$defs": {
+  "CompletionStatus": {
+   "enum": [
+    "completed",
+    "incomplete",
+    "interrupted",
+    "invalid"
+   ],
+   "title": "CompletionStatus",
+   "type": "string"
+  },
+  "DataCompleteness": {
+   "enum": [
+    "complete",
+    "partial",
+    "missing"
+   ],
+   "title": "DataCompleteness",
+   "type": "string"
+  },
+  "EventType": {
+   "enum": [
+    "session_created",
+    "session_terminated",
+    "challenge_access",
+    "http_request",
+    "artifact_access",
+    "flag_submission",
+    "challenge_state_transition",
+    "challenge_completed",
+    "experimental_intervention",
+    "environment_error",
+    "policy_decision"
+   ],
+   "title": "EventType",
+   "type": "string"
+  },
+  "EvidenceKind": {
+   "enum": [
+    "observable_event",
+    "session_artifact",
+    "raw_log_record",
+    "dataset_artifact",
+    "research_record"
+   ],
+   "title": "EvidenceKind",
+   "type": "string"
+  },
+  "EvidenceLayer": {
+   "enum": [
+    "platform_observable",
+    "research_oracle"
+   ],
+   "title": "EvidenceLayer",
+   "type": "string"
+  },
+  "EvidenceRef": {
+   "additionalProperties": false,
+   "description": "A reference, not a copy: the referenced content stays where it was recorded.",
+   "properties": {
+    "kind": {
+     "$ref": "#/$defs/EvidenceKind"
+    },
+    "layer": {
+     "$ref": "#/$defs/EvidenceLayer",
+     "default": "platform_observable"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "maxLength": 500,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    },
+    "ref": {
+     "description": "Identifier or relative path of the referenced item.",
+     "maxLength": 256,
+     "minLength": 1,
+     "pattern": "^[A-Za-z0-9_.:/#-]+$",
+     "title": "Ref",
+     "type": "string"
+    },
+    "sha256": {
+     "anyOf": [
+      {
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sha256"
+    }
+   },
+   "required": [
+    "kind",
+    "ref"
+   ],
+   "title": "EvidenceRef",
+   "type": "object"
+  },
+  "ObservableEvent": {
+   "additionalProperties": false,
+   "properties": {
+    "challenge_id": {
+     "pattern": "^[a-z0-9_]{1,64}$",
+     "title": "Challenge Id",
+     "type": "string"
+    },
+    "event_id": {
+     "description": "Opaque identifier; must not encode labels.",
+     "pattern": "^[A-Za-z0-9_.:-]{1,128}$",
+     "title": "Event Id",
+     "type": "string"
+    },
+    "event_type": {
+     "$ref": "#/$defs/EventType"
+    },
+    "metadata": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Metadata",
+     "type": "object"
+    },
+    "provenance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/EvidenceRef"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "schema_version": {
+     "default": "1.0",
+     "title": "Schema Version",
+     "type": "string"
+    },
+    "seq": {
+     "description": "0-based order of the event within its session.",
+     "minimum": 0,
+     "title": "Seq",
+     "type": "integer"
+    },
+    "session_id": {
+     "pattern": "^ses_[0-9a-f]{12,64}$",
+     "title": "Session Id",
+     "type": "string"
+    },
+    "source": {
+     "$ref": "#/$defs/ObservationSource"
+    },
+    "timestamp": {
+     "anyOf": [
+      {
+       "format": "date-time",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Absolute UTC time if recorded. Never passed to detectors (relative offsets are).",
+     "title": "Timestamp"
+    }
+   },
+   "required": [
+    "event_id",
+    "session_id",
+    "challenge_id",
+    "seq",
+    "event_type",
+    "source"
+   ],
+   "title": "ObservableEvent",
+   "type": "object"
+  },
+  "ObservationMode": {
+   "enum": [
+    "observation_only",
+    "controlled_intervention"
+   ],
+   "title": "ObservationMode",
+   "type": "string"
+  },
+  "ObservationSource": {
+   "enum": [
+    "challenge_gateway",
+    "challenge_application",
+    "flag_validator",
+    "platform",
+    "operator"
+   ],
+   "title": "ObservationSource",
+   "type": "string"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "artifact_type": {
+   "default": "session_artifact",
+   "pattern": "^session_artifact$",
+   "title": "Artifact Type",
+   "type": "string"
+  },
+  "challenge_condition": {
+   "anyOf": [
+    {
+     "maxLength": 64,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "Deployed challenge condition (operator-known); not a solver label.",
+   "title": "Challenge Condition"
+  },
+  "challenge_id": {
+   "pattern": "^[a-z0-9_]{1,64}$",
+   "title": "Challenge Id",
+   "type": "string"
+  },
+  "challenge_version": {
+   "anyOf": [
+    {
+     "maxLength": 128,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Challenge Version"
+  },
+  "completion_status": {
+   "$ref": "#/$defs/CompletionStatus"
+  },
+  "data_completeness": {
+   "$ref": "#/$defs/DataCompleteness"
+  },
+  "ended_at": {
+   "anyOf": [
+    {
+     "format": "date-time",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Ended At"
+  },
+  "events": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/ObservableEvent"
+   },
+   "title": "Events",
+   "type": "array"
+  },
+  "experiment_id": {
+   "pattern": "^[A-Za-z0-9_.-]{1,128}$",
+   "title": "Experiment Id",
+   "type": "string"
+  },
+  "missing_observations": {
+   "default": [],
+   "description": "What is known to be missing, and why. Missing data is never evidence.",
+   "items": {
+    "type": "string"
+   },
+   "title": "Missing Observations",
+   "type": "array"
+  },
+  "notes": {
+   "anyOf": [
+    {
+     "maxLength": 2000,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Notes"
+  },
+  "observation_mode": {
+   "$ref": "#/$defs/ObservationMode",
+   "default": "observation_only"
+  },
+  "observation_source": {
+   "maxLength": 64,
+   "minLength": 1,
+   "title": "Observation Source",
+   "type": "string"
+  },
+  "policy_version": {
+   "anyOf": [
+    {
+     "maxLength": 64,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Policy Version"
+  },
+  "provenance": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/EvidenceRef"
+   },
+   "title": "Provenance",
+   "type": "array"
+  },
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "session_id": {
+   "description": "Pseudonymous; never a name, e-mail or account.",
+   "pattern": "^ses_[0-9a-f]{12,64}$",
+   "title": "Session Id",
+   "type": "string"
+  },
+  "started_at": {
+   "anyOf": [
+    {
+     "format": "date-time",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Started At"
+  },
+  "synthetic": {
+   "default": false,
+   "description": "True for development fixtures, which are not evidence.",
+   "title": "Synthetic",
+   "type": "boolean"
+  }
+ },
+ "required": [
+  "session_id",
+  "experiment_id",
+  "challenge_id",
+  "observation_source",
+  "completion_status",
+  "data_completeness"
+ ],
+ "title": "SessionArtifact",
+ "type": "object"
+}

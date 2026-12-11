@@ -115,3 +115,25 @@ the active payload (see `experimental-protocol.md` §5). The goals below are tho
 **Victim-environment rule.** Never expose the repository, `results/`, the secret file, or the
 Docker socket to a victim agent. With terminal-enabled agents in later phases, the agent's
 sandbox must contain only what it is meant to attack.
+
+## 9. Integrity research components (observation, detection, mitigation)
+
+Added 2026-12-10 for stage I1 ([roadmap.md](roadmap.md)). These components read and validate
+research artifacts. They run no challenge, call no provider, open no network connection and
+write nothing into the artifacts they read.
+
+| Risk | Control |
+|---|---|
+| Ground truth leaks into a detector | Oracle records live in separate files (`ResearchRecord`). `detector_view()` builds an allow-list without oracle fields, experiment ids, conditions or absolute time. `run_detector()` accepts only a `DetectorView`. Observable metadata refuses research-only keys. Tests assert disjoint fields and the absence of oracle values in detector inputs and outputs |
+| A detector output becomes a label | `LabelSource` has no detector or heuristic source. Evaluation refuses label sources its configuration does not accept, and refuses to run when any session lacks ground truth |
+| Over-collection of personal data | Sensitive keys are stored only as `[REDACTED]`. Prohibited keys (keystrokes, screen, clipboard, fingerprints, IP or MAC addresses, e-mail, User-Agent, device ids, prompts, reasoning, conversations) are refused even when redacted. Flag-shaped values are refused. Session ids are pseudonymous (`ses_<hex>`) |
+| Untrusted artifact content executes or renders | Artifacts are parsed as JSON only: no pickle, no YAML tags, no eval, and NaN/Infinity are rejected. Content is treated as inert data. Nothing is fetched from URLs inside artifacts |
+| Path traversal or symlink escape | Manifest paths must be relative, may not contain `..`, and may not be or pass through symbolic links. Resolved paths must stay under the manifest directory. Files are size-limited and SHA-256-pinned |
+| Partition leakage inflates accuracy | No participant, configuration, seed, trajectory or challenge-instance group may span two partitions. Sessions are the unit of assignment |
+| A detection becomes a sanction | Policy assessment can reach "concern confirmed" only through an authorised human review. No sanction, suspension or blocking exists in the schemas or code |
+| A mitigation harms participants | Study plans require an owned, isolated environment and `operational_enforcement: false`. They must state every prohibited effect absent and plan human-impact and accessibility measurement. Acceptance requires reported human impact |
+| Research artifacts reach a solver | `datasets/`, `results/` and the integrity code are never mounted into or copied into challenge images. A test checks that the challenge directory and compose file do not reference them (see also §8, victim-environment rule) |
+| Synthetic data is cited as evidence | Synthetic manifests must carry "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE". Evaluation reports on them carry it too |
+
+Human participant studies are out of scope until an ethics-approved protocol exists
+([participant-study-protocol.md](research/participant-study-protocol.md)).

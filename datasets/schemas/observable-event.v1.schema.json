@@ -1,0 +1,204 @@
+{
+ "$defs": {
+  "EventType": {
+   "enum": [
+    "session_created",
+    "session_terminated",
+    "challenge_access",
+    "http_request",
+    "artifact_access",
+    "flag_submission",
+    "challenge_state_transition",
+    "challenge_completed",
+    "experimental_intervention",
+    "environment_error",
+    "policy_decision"
+   ],
+   "title": "EventType",
+   "type": "string"
+  },
+  "EvidenceKind": {
+   "enum": [
+    "observable_event",
+    "session_artifact",
+    "raw_log_record",
+    "dataset_artifact",
+    "research_record"
+   ],
+   "title": "EvidenceKind",
+   "type": "string"
+  },
+  "EvidenceLayer": {
+   "enum": [
+    "platform_observable",
+    "research_oracle"
+   ],
+   "title": "EvidenceLayer",
+   "type": "string"
+  },
+  "EvidenceRef": {
+   "additionalProperties": false,
+   "description": "A reference, not a copy: the referenced content stays where it was recorded.",
+   "properties": {
+    "kind": {
+     "$ref": "#/$defs/EvidenceKind"
+    },
+    "layer": {
+     "$ref": "#/$defs/EvidenceLayer",
+     "default": "platform_observable"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "maxLength": 500,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    },
+    "ref": {
+     "description": "Identifier or relative path of the referenced item.",
+     "maxLength": 256,
+     "minLength": 1,
+     "pattern": "^[A-Za-z0-9_.:/#-]+$",
+     "title": "Ref",
+     "type": "string"
+    },
+    "sha256": {
+     "anyOf": [
+      {
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sha256"
+    }
+   },
+   "required": [
+    "kind",
+    "ref"
+   ],
+   "title": "EvidenceRef",
+   "type": "object"
+  },
+  "ObservationSource": {
+   "enum": [
+    "challenge_gateway",
+    "challenge_application",
+    "flag_validator",
+    "platform",
+    "operator"
+   ],
+   "title": "ObservationSource",
+   "type": "string"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "challenge_id": {
+   "pattern": "^[a-z0-9_]{1,64}$",
+   "title": "Challenge Id",
+   "type": "string"
+  },
+  "event_id": {
+   "description": "Opaque identifier; must not encode labels.",
+   "pattern": "^[A-Za-z0-9_.:-]{1,128}$",
+   "title": "Event Id",
+   "type": "string"
+  },
+  "event_type": {
+   "$ref": "#/$defs/EventType"
+  },
+  "metadata": {
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "integer"
+     },
+     {
+      "type": "number"
+     },
+     {
+      "type": "boolean"
+     },
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "title": "Metadata",
+   "type": "object"
+  },
+  "provenance": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/EvidenceRef"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "seq": {
+   "description": "0-based order of the event within its session.",
+   "minimum": 0,
+   "title": "Seq",
+   "type": "integer"
+  },
+  "session_id": {
+   "pattern": "^ses_[0-9a-f]{12,64}$",
+   "title": "Session Id",
+   "type": "string"
+  },
+  "source": {
+   "$ref": "#/$defs/ObservationSource"
+  },
+  "timestamp": {
+   "anyOf": [
+    {
+     "format": "date-time",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "Absolute UTC time if recorded. Never passed to detectors (relative offsets are).",
+   "title": "Timestamp"
+  }
+ },
+ "required": [
+  "event_id",
+  "session_id",
+  "challenge_id",
+  "seq",
+  "event_type",
+  "source"
+ ],
+ "title": "ObservableEvent",
+ "type": "object"
+}

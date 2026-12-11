@@ -1,0 +1,153 @@
+{
+ "$defs": {
+  "CompletionStatus": {
+   "enum": [
+    "completed",
+    "incomplete",
+    "interrupted",
+    "invalid"
+   ],
+   "title": "CompletionStatus",
+   "type": "string"
+  },
+  "DataCompleteness": {
+   "enum": [
+    "complete",
+    "partial",
+    "missing"
+   ],
+   "title": "DataCompleteness",
+   "type": "string"
+  },
+  "DetectorEvent": {
+   "additionalProperties": false,
+   "description": "An observable event as a detector sees it: relative time, no provenance.",
+   "properties": {
+    "event_id": {
+     "title": "Event Id",
+     "type": "string"
+    },
+    "event_type": {
+     "$ref": "#/$defs/EventType"
+    },
+    "metadata": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Metadata",
+     "type": "object"
+    },
+    "seq": {
+     "title": "Seq",
+     "type": "integer"
+    },
+    "t_offset_ms": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "T Offset Ms"
+    }
+   },
+   "required": [
+    "event_id",
+    "seq",
+    "t_offset_ms",
+    "event_type",
+    "metadata"
+   ],
+   "title": "DetectorEvent",
+   "type": "object"
+  },
+  "EventType": {
+   "enum": [
+    "session_created",
+    "session_terminated",
+    "challenge_access",
+    "http_request",
+    "artifact_access",
+    "flag_submission",
+    "challenge_state_transition",
+    "challenge_completed",
+    "experimental_intervention",
+    "environment_error",
+    "policy_decision"
+   ],
+   "title": "EventType",
+   "type": "string"
+  }
+ },
+ "additionalProperties": false,
+ "description": "Everything a detector may see. ``extra='forbid'``: labels cannot be added later by accident.",
+ "properties": {
+  "challenge_id": {
+   "title": "Challenge Id",
+   "type": "string"
+  },
+  "completion_status": {
+   "$ref": "#/$defs/CompletionStatus"
+  },
+  "data_completeness": {
+   "$ref": "#/$defs/DataCompleteness"
+  },
+  "events": {
+   "items": {
+    "$ref": "#/$defs/DetectorEvent"
+   },
+   "title": "Events",
+   "type": "array"
+  },
+  "missing_observations": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Missing Observations",
+   "type": "array"
+  },
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "session_id": {
+   "title": "Session Id",
+   "type": "string"
+  }
+ },
+ "required": [
+  "session_id",
+  "challenge_id",
+  "completion_status",
+  "data_completeness",
+  "missing_observations",
+  "events"
+ ],
+ "title": "DetectorView",
+ "type": "object"
+}

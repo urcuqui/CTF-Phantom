@@ -6,6 +6,12 @@ no experimental results, and it does not amend any protocol. Historical protocol
 the qualification protocols and the [AgentDojo](agentdojo-controlled-replication.md) records) stay
 authoritative for the work they describe.
 
+> **Update (2026-12-10).** The project's primary objective is now stated in
+> [research-proposal-v2.md](../research-proposal-v2.md): detecting and mitigating autonomous AI
+> agents in CTF environments without compromising legitimate human learning.
+> [roadmap.md](../roadmap.md) maps the new integrity stages I1–I6 onto Phases 6–9 below. The phase
+> definitions, gates and records in this document are unchanged.
+
 ## 1. Positioning
 
 > CTF-Phantom is an open-source research framework for evaluating autonomous AI agents in
