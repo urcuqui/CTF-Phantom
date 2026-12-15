@@ -17,6 +17,9 @@ import type {
   TracePage,
   Workspace,
 } from "@/types/api";
+import type {
+  CompareResult, DetectorEntry, EventEvidence, IntegrityDataset, IntegrityOverview, MaturityRow, SessionPage, SessionView,
+} from "@/types/integrity";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -83,4 +86,17 @@ export const api = {
     getJson<TracePage>(`/experiments/${enc(id)}/episodes/${enc(runId)}/trace`, params),
   documents: () => getJson<DocEntry[]>("/documents"),
   document: (docId: string) => getJson<Doc>(`/documents/${enc(docId)}`),
+  // Integrity evidence (ordinary views only; research-mode views are not served by the Studio).
+  integrityOverview: () => getJson<IntegrityOverview>("/integrity/overview"),
+  integrityMaturity: () => getJson<MaturityRow[]>("/integrity/maturity"),
+  integrityDatasets: () => getJson<IntegrityDataset[]>("/integrity/datasets"),
+  integrityDetectors: () => getJson<DetectorEntry[]>("/integrity/detectors"),
+  integritySessions: (datasetId: string, params: Record<string, string | number | undefined> = {}) =>
+    getJson<SessionPage>(`/integrity/datasets/${enc(datasetId)}/sessions`, params),
+  integritySession: (datasetId: string, sessionId: string) =>
+    getJson<SessionView>(`/integrity/datasets/${enc(datasetId)}/sessions/${enc(sessionId)}`),
+  integrityEvent: (datasetId: string, sessionId: string, seq: number) =>
+    getJson<EventEvidence>(`/integrity/datasets/${enc(datasetId)}/sessions/${enc(sessionId)}/events/${seq}`),
+  integrityCompare: (datasetIds: string[], analysis: string) =>
+    getJson<CompareResult>("/integrity/compare", { datasets: datasetIds.join(","), analysis }),
 };

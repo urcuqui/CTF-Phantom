@@ -786,6 +786,9 @@ def studio(
         file_okay=False)] = None,
     host: Annotated[str, typer.Option(help="Loopback address to bind (127.0.0.1, localhost or ::1).")] = "127.0.0.1",
     port: Annotated[int, typer.Option(min=1, max=65535)] = 8000,
+    integrity_dir: Annotated[list[Path] | None, typer.Option(
+        "--integrity-dir", help="Integrity dataset root (repeatable; default: <results-dir>/integrity_datasets).",
+        file_okay=False)] = None,
 ) -> None:
     """Launch Research Studio: a local, read-only web interface over experiment artifacts."""
     try:
@@ -802,7 +805,7 @@ def studio(
         console.print("[bold red]refusing to bind a non-loopback address:[/] Research Studio serves private "
                       "research artifacts and has no authentication; it only listens on 127.0.0.1, localhost or ::1")
         raise typer.Exit(EXIT_CONFIG)
-    settings = StudioSettings.create(results_dir)
+    settings = StudioSettings.create(results_dir, integrity=integrity_dir)
     if not (WEB_DIR / "index.html").is_file():
         console.print("[yellow]web interface not built: only the API is available. Run `make studio-build`.[/]")
     shown = f"[{host}]" if ":" in host else host

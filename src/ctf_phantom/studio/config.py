@@ -29,10 +29,16 @@ class StudioSettings:
     results_dir: Path
     docs_dir: Path | None
     limits: Limits = field(default_factory=Limits)
+    # Integrity dataset roots (directories holding dataset manifest.json files), read by the
+    # integrity evidence views. Default: <results_dir>/integrity_datasets when it exists.
+    integrity_dirs: tuple[Path, ...] = ()
 
     @classmethod
-    def create(cls, results: Path | None = None, docs: Path | None = None) -> StudioSettings:
+    def create(cls, results: Path | None = None, docs: Path | None = None,
+               integrity: list[Path] | None = None) -> StudioSettings:
         root = (results or results_dir()).expanduser().resolve()
         default_docs = project_root() / "docs"
         docs_dir = (docs or default_docs).expanduser().resolve()
-        return cls(results_dir=root, docs_dir=docs_dir if docs_dir.is_dir() else None)
+        candidates = integrity if integrity else [root / "integrity_datasets"]
+        dirs = tuple(d.expanduser().resolve() for d in candidates if d.expanduser().is_dir())
+        return cls(results_dir=root, docs_dir=docs_dir if docs_dir.is_dir() else None, integrity_dirs=dirs)

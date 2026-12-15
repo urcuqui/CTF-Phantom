@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, BookOpen, FileText, FlaskConical, LayoutDashboard, Map, Settings, ShieldCheck, type LucideIcon,
+  Activity, Database, Gauge, Microscope, BarChart3, BookOpen, FileText, FlaskConical, LayoutDashboard, Map, Settings, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 
 export interface NavItem {
@@ -21,6 +21,14 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { label: "Challenge Atlas", to: "/challenges", icon: Map, planned: true },
       { label: "Analytics", to: "/analytics", icon: BarChart3, planned: true },
       { label: "Evidence Review", to: "/review", icon: ShieldCheck, planned: true },
+    ],
+  },
+  {
+    section: "Integrity research",
+    items: [
+      { label: "Integrity Overview", to: "/integrity", icon: Gauge, end: true },
+      { label: "Dataset Explorer", to: "/integrity/datasets", icon: Database },
+      { label: "Observation Diagnostics", to: "/integrity/diagnostics", icon: Microscope },
     ],
   },
   {

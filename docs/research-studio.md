@@ -85,6 +85,10 @@ with its reason on the Settings page.
 | **Experiment: Acceptance** | The verdict and execution status as separate fields; A1–A12 with pass / fail / manual status and the evaluator's details. |
 | **Experiment: Provenance** | Recorded hashes, pins, host and images; readiness evidence; per-run trace SHA-256 and stored-metrics status. |
 | **Trace Explorer** | Landmarks (start, environment, first exposure, indicators, scope violations, flag submissions, provider errors, malformed lines, refusals, end), each labelled *recorded in trace*, *derived by evaluator* or *detected by Studio*. A keyboard-navigable timeline (↑/↓/Home/End), type filters, content search, paging, and an event-detail panel that shows recorded data as plain text. |
+| **Integrity Research Overview** | Research maturity by stage (pending → implemented → software-tested → experimentally evaluated → empirically validated, or blocked); populations per integrity dataset, never summed; scripted × agent comparability verdicts; detector and mitigation status. |
+| **Dataset Explorer** | Each integrity dataset: evidence status and label, instrumentation profile, coverage, backend, environment images, collectors, timing integrity, feature contract, provenance and declared limitations. Select 2–6 to compare. |
+| **Session Explorer** | Sessions of one dataset; observations and derived annotations shown separately, coverage, host-clock state and contract feature values (descriptive, no thresholds). An evidence inspector shows one event's provenance reference. Oracle labels are never shown. |
+| **Observation Diagnostics** | Whether datasets are suitable for a descriptive or an inferential analysis, with the status and explanation of each dimension and the limitations. Details: [integrity-studio.md](integrity-studio.md) §13. |
 | **Documentation** | The repository's research documents, rendered read-only from an allowlist. |
 | **Settings** | Theme (light / dark / system), Studio and evaluator versions, workspace path and skipped entries. |
 
@@ -95,6 +99,9 @@ More screenshots are in [`docs/images/studio/`](images/studio/). They are regene
 real application and the scripted fixture workspace with
 `cd studio && npm run build && STUDIO_SCREENSHOTS=1 npx playwright test screenshots`.
 **Screenshot data come from the scripted reference provider, not from real model runs.**
+
+Integrity datasets are read from `<results-dir>/integrity_datasets` or from
+`ctf-phantom studio --integrity-dir PATH` (repeatable).
 
 ## Scientific rules the interface enforces
 

@@ -226,33 +226,49 @@ Additions for the integrity layer:
 4. Add the Detection workspace only after a non-synthetic evaluation report exists.
 5. Add Comparative trajectories and the Challenge Atlas last.
 
-## 13. Lightweight evidence explorer: integration approach (stage I2)
+## 13. Integrity evidence views: implemented in the existing Studio (stage I3, development changeset)
 
-**One Studio.** No second web application is created. The prototype on `feat/research-studio`
-stays the only Studio. Its checkout is uncommitted and was not modified. The integrity explorer
-is delivered in two parts:
+**One Studio.** No second web application exists. The integrity views are routes and pages
+inside the prototype's existing FastAPI app and React app, on the development branch
+`feat/studio-integrity-evidence` (worktree `CTF-Phantom-studio-integrity`). The original
+prototype checkout (`feat/research-studio`, uncommitted) was copied read-only and never modified.
 
-1. **Data layer (implemented).** `ctf_phantom.integrity.evidence_service.EvidenceService` is
-   framework-free, read-only and tested (`tests/unit/test_integrity_evidence_service.py`). Each
-   method returns plain JSON data, never HTML.
-2. **Routes and views (to do, once the prototype is committed and merged).** Add GET routes to
-   the prototype's existing FastAPI app under `/api/v1/integrity/…`. Add views to its existing
-   React app. The prototype's loopback binding, Host and Origin guard, CSP, symlink-free reads
-   and inert rendering apply unchanged.
+- **Data layer.** `ctf_phantom.integrity.evidence_service.EvidenceService` (service 1.2),
+  framework-free, read-only, tested in `tests/unit/test_integrity_evidence_service.py`.
+- **Routes.** `ctf_phantom/studio/integrity.py` maps the service to GET routes. It adds no logic
+  of its own: identifier validation, error mapping (unknown id → 404, bad parameter → 400) and
+  one lazily created service per app (manifests validated once, under a lock). The Studio's
+  loopback binding, Host and Origin guard, read-only method guard, security headers and CSP
+  apply unchanged. Tests: `tests/studio/test_integrity_views.py`.
+- **Dataset roots.** `<results-dir>/integrity_datasets` by default, or
+  `ctf-phantom studio --integrity-dir PATH` (repeatable).
+- **Views** (React, `studio/src/pages/integrity/`, nav section "Integrity research"):
+  Integrity Research Overview (`/integrity`), Dataset Explorer (`/integrity/datasets`),
+  Session Explorer with evidence inspector (`/integrity/datasets/{id}/sessions?session=&event=`),
+  Observation Diagnostics (`/integrity/diagnostics?datasets=a,b&analysis=`). All values are
+  rendered as text; a test injects markup and checks that no element is created. Light and dark
+  themes use the existing tokens. Tests: `studio/tests/unit/integrity.test.tsx`.
 
-### API contract (all GET, read-only)
+### API contract (all GET, read-only, implemented)
 
-| Priority | View | Route (proposed) | Service method |
-|---|---|---|---|
-| 1 | Overview | `/api/v1/integrity/overview` | `overview()`: datasets and sessions by evidence status, empirical-session count, validated-detector count, fixed maturity statements |
-| 2 | Session Explorer: list, filter, search | `/api/v1/integrity/datasets/{id}/sessions?completeness=&event_type=&search=&offset=&limit=` | `sessions()`: page size capped at 200 |
-| 2 | Session Explorer: detail and timeline | `/api/v1/integrity/datasets/{id}/sessions/{session_id}` | `session()`: separate `observations` and `annotations` (derived events), relative offsets, completeness, missing observations, source, provenance |
-| 3 | Dataset Explorer | `/api/v1/integrity/datasets` | `datasets()`: evidence status and label, validity, errors and warnings, partitions, grouping keys, limitations |
-| 4 | Detector Registry | `/api/v1/integrity/detectors` | `detectors()`: version, validation status, score semantics, limitations |
-| 5 | Evidence Inspector | `/api/v1/integrity/datasets/{id}/sessions/{session_id}/events/{seq}` | `evidence()`: one event, its provenance reference (raw-record index and SHA-256, never raw content), events derived from it |
-| 1 | Research maturity | `/api/v1/integrity/maturity` | `maturity()`: fixed rows (component, status, evidence) such as "qualified agent cohort: none", "human cohorts: none" (service 1.1) |
-| research-only | Ground truth | `/api/v1/integrity/research/datasets/{id}` (separate route, off by default) | `research_view(research_mode=True)`: refuses without the explicit flag; labels include `agent_cohort` (qualified or exploratory) |
-| research-only | Observation diagnostics | `/api/v1/integrity/research/datasets/{id}/diagnostics` | `diagnostics(research_mode=True)`: coverage, capture failures, provenance, comparability per cohort ([parity](research/integrity-i2-instrumentation-parity.md) §7) |
+| View | Route | Service method |
+|---|---|---|
+| Integrity Research Overview | `/api/v1/integrity/overview` | `research_overview()`: maturity rows and levels, populations per dataset (never summed), scripted × agent comparability verdicts, detector and mitigation status, statements |
+| Research maturity | `/api/v1/integrity/maturity` | `maturity()` |
+| Dataset Explorer | `/api/v1/integrity/datasets` | `datasets()`: evidence status and label, validity, instrumentation profile, coverage, backends, environment images, collectors, mechanisms, timing integrity, feature contract, provenance, declared limitations, oracle-record count (never the labels) |
+| Session Explorer: list | `/api/v1/integrity/datasets/{id}/sessions?completeness=&event_type=&q=&offset=&limit=` | `sessions()`: page size capped at 200 |
+| Session Explorer: detail | `/api/v1/integrity/datasets/{id}/sessions/{session_id}` | `session()`: `observations` and `annotations` separately, coverage, collection (backend, images, clock discontinuity), contract features with kind |
+| Evidence inspector | `/api/v1/integrity/datasets/{id}/sessions/{session_id}/events/{seq}` | `evidence()`: provenance reference (index and SHA-256, never raw content), derived events |
+| Observation Diagnostics | `/api/v1/integrity/compare?datasets=a,b[,…]&analysis=descriptive\|inferential` | `compare()`: 2–6 datasets grouped by dataset (not by oracle labels); verdict, per-dimension status and explanation, blocking dimensions, limitations |
+| Detector registry | `/api/v1/integrity/detectors` | `detectors()` |
+
+**Not routed (by design).** `research_view()` (oracle labels) and `diagnostics()` (grouping by
+oracle labels) are not exposed. The Studio has no blinding or access control to protect them.
+Use `ctf-phantom dataset diagnose` instead. A test checks that these paths return 404.
+
+**Free text is shown verbatim.** Dataset manifests' `known_limitations` are displayed as recorded.
+Some historical manifests use the word "cohort" in that free text. This is recorded data, not a
+label, and it is not rewritten.
 
 ### Evidence status (always displayed)
 

@@ -21,6 +21,7 @@ from ctf_phantom import __version__
 from ctf_phantom.studio import schemas
 from ctf_phantom.studio.config import Limits, StudioSettings
 from ctf_phantom.studio.definitions import all_definitions
+from ctf_phantom.studio.integrity import register_integrity_routes
 from ctf_phantom.studio.security import (
     LOOPBACK_HOSTS,
     SECURITY_HEADERS,
@@ -184,6 +185,8 @@ def create_app(settings: StudioSettings | None = None, *, web_dir: Path | None =
     def document(doc_id: str) -> dict[str, Any]:
         validate_identifier(doc_id, "document")
         return service.doc(doc_id)
+
+    register_integrity_routes(app, settings, api)
 
     @app.get(f"{api}/{{rest:path}}", include_in_schema=False)
     def api_not_found(rest: str) -> JSONResponse:
