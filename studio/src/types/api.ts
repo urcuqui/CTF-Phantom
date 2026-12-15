@@ -407,7 +407,7 @@ export interface Definitions {
 export interface DocEntry {
   id: string;
   title: string;
-  category: "protocol" | "documentation";
+  category: "protocol" | "documentation" | "integrity";
   available: boolean;
 }
 

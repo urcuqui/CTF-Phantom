@@ -14,6 +14,9 @@ const DocPage = lazy(() => import("@/pages/DocsPage").then((m) => ({ default: m.
 const IntegrityOverviewPage = lazy(() => import("@/pages/integrity/IntegrityOverviewPage").then((m) => ({ default: m.IntegrityOverviewPage })));
 const DatasetExplorerPage = lazy(() => import("@/pages/integrity/DatasetExplorerPage").then((m) => ({ default: m.DatasetExplorerPage })));
 const SessionExplorerPage = lazy(() => import("@/pages/integrity/SessionExplorerPage").then((m) => ({ default: m.SessionExplorerPage })));
+const BehavioralComparisonPage = lazy(() => import("@/pages/integrity/BehavioralComparisonPage").then((m) => ({ default: m.BehavioralComparisonPage })));
+const SessionsLandingPage = lazy(() => import("@/pages/integrity/IntegrityLandingPages").then((m) => ({ default: m.SessionsLandingPage })));
+const ProtocolsPage = lazy(() => import("@/pages/integrity/IntegrityLandingPages").then((m) => ({ default: m.ProtocolsPage })));
 const ObservationDiagnosticsPage = lazy(() => import("@/pages/integrity/ObservationDiagnosticsPage").then((m) => ({ default: m.ObservationDiagnosticsPage })));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 
@@ -33,7 +36,10 @@ export function AppRoutes() {
       <Route path="integrity" element={lazyPage(<IntegrityOverviewPage />)} />
       <Route path="integrity/datasets" element={lazyPage(<DatasetExplorerPage />)} />
       <Route path="integrity/datasets/:datasetId/sessions" element={lazyPage(<SessionExplorerPage />)} />
+      <Route path="integrity/sessions" element={lazyPage(<SessionsLandingPage />)} />
       <Route path="integrity/diagnostics" element={lazyPage(<ObservationDiagnosticsPage />)} />
+      <Route path="integrity/comparison" element={lazyPage(<BehavioralComparisonPage />)} />
+      <Route path="integrity/protocols" element={lazyPage(<ProtocolsPage />)} />
       <Route path="settings" element={lazyPage(<SettingsPage />)} />
       <Route path="*" element={<NotFoundPage />} />
     </>

@@ -6,7 +6,8 @@ so there is still exactly one backend for integrity evidence.
 
 Only **ordinary views** are exposed:
 - research overview, datasets, sessions, one session, one event (evidence inspector);
-- dataset comparison, detectors, maturity.
+- dataset comparison, detectors, maturity;
+- the Behavioural Comparison Lab (``lab/compare``, ``lab/trajectories``), grouped by dataset.
 
 Research-mode views (per-cohort diagnostics and ground-truth labels) are deliberately **not**
 routed. They group sessions by oracle labels, and the Studio has no blinding or access control
@@ -98,6 +99,24 @@ def register_integrity_routes(app: FastAPI, settings: StudioSettings, api: str) 
         if not 2 <= len(ids) <= MAX_COMPARE:
             raise BadRequestError(f"compare 2-{MAX_COMPARE} datasets")
         return _call(lambda: lazy.get().compare(ids, analysis=analysis))
+
+    @app.get(f"{base}/lab/compare")
+    def integrity_lab_compare(datasets: Annotated[str, Query(max_length=1000)]) -> dict[str, Any]:
+        """Behavioural Comparison Lab: descriptors, both verdicts, features and trajectory summaries."""
+        ids = [_check(i, DATASET_ID, "dataset") for i in datasets.split(",") if i]
+        if not 2 <= len(ids) <= MAX_COMPARE:
+            raise BadRequestError(f"compare 2-{MAX_COMPARE} datasets")
+        return _call(lambda: lazy.get().lab_compare(ids))
+
+    @app.get(f"{base}/lab/trajectories")
+    def integrity_lab_trajectories(
+        a_dataset: Annotated[str, Query(max_length=200)], a_session: Annotated[str, Query(max_length=220)],
+        b_dataset: Annotated[str, Query(max_length=200)], b_session: Annotated[str, Query(max_length=220)],
+    ) -> dict[str, Any]:
+        """Two recorded sessions side by side: event order, shared and divergent observations."""
+        a = (_check(a_dataset, DATASET_ID, "dataset"), _check(a_session, SESSION_ID, "session"))
+        b = (_check(b_dataset, DATASET_ID, "dataset"), _check(b_session, SESSION_ID, "session"))
+        return _call(lambda: lazy.get().lab_trajectories(a, b))
 
     @app.get(f"{base}/datasets/{{dataset_id}}/sessions")
     def integrity_sessions(

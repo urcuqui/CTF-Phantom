@@ -35,7 +35,7 @@ export function DocsIndexPage() {
   const { data, error, isLoading } = useDocuments();
   if (isLoading) return <LoadingState />;
   if (error || !data) return <ErrorState error={error} />;
-  const groups = [["protocol", "Research protocol"], ["documentation", "Documentation"]] as const;
+  const groups = [["protocol", "Research protocol"], ["documentation", "Documentation"], ["integrity", "Integrity research"]] as const;
   return (
     <>
       <PageHeader eyebrow="Resources" title="Documentation" description="Project documents shipped in the repository's docs/ directory, rendered read-only." />

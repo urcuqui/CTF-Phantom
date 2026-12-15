@@ -1,5 +1,5 @@
 import {
-  Activity, Database, Gauge, Microscope, BarChart3, BookOpen, FileText, FlaskConical, LayoutDashboard, Map, Settings, ShieldCheck, type LucideIcon,
+  Activity, Database, Gauge, GitCompareArrows, ListTree, Microscope, BarChart3, BookOpen, FileText, FlaskConical, LayoutDashboard, Map, ScrollText, Settings, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 
 export interface NavItem {
@@ -28,7 +28,10 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { label: "Integrity Overview", to: "/integrity", icon: Gauge, end: true },
       { label: "Dataset Explorer", to: "/integrity/datasets", icon: Database },
+      { label: "Sessions", to: "/integrity/sessions", icon: ListTree },
       { label: "Observation Diagnostics", to: "/integrity/diagnostics", icon: Microscope },
+      { label: "Behavioral Comparison", to: "/integrity/comparison", icon: GitCompareArrows },
+      { label: "Research Protocols", to: "/integrity/protocols", icon: ScrollText },
     ],
   },
   {

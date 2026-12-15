@@ -233,8 +233,10 @@ inside the prototype's existing FastAPI app and React app, on the development br
 `feat/studio-integrity-evidence` (worktree `CTF-Phantom-studio-integrity`). The original
 prototype checkout (`feat/research-studio`, uncommitted) was copied read-only and never modified.
 
-- **Data layer.** `ctf_phantom.integrity.evidence_service.EvidenceService` (service 1.2),
-  framework-free, read-only, tested in `tests/unit/test_integrity_evidence_service.py`.
+- **Data layer.** `ctf_phantom.integrity.evidence_service.EvidenceService` (service 1.3),
+  framework-free, read-only, tested in `tests/unit/test_integrity_evidence_service.py`. The
+  Behavioural Comparison Lab's calculations live in `ctf_phantom.integrity.behavioral_comparison`
+  (tests: `tests/unit/test_behavioral_comparison.py`); React computes nothing.
 - **Routes.** `ctf_phantom/studio/integrity.py` maps the service to GET routes. It adds no logic
   of its own: identifier validation, error mapping (unknown id → 404, bad parameter → 400) and
   one lazily created service per app (manifests validated once, under a lock). The Studio's
@@ -245,9 +247,17 @@ prototype checkout (`feat/research-studio`, uncommitted) was copied read-only an
 - **Views** (React, `studio/src/pages/integrity/`, nav section "Integrity research"):
   Integrity Research Overview (`/integrity`), Dataset Explorer (`/integrity/datasets`),
   Session Explorer with evidence inspector (`/integrity/datasets/{id}/sessions?session=&event=`),
-  Observation Diagnostics (`/integrity/diagnostics?datasets=a,b&analysis=`). All values are
-  rendered as text; a test injects markup and checks that no element is created. Light and dark
-  themes use the existing tokens. Tests: `studio/tests/unit/integrity.test.tsx`.
+  Sessions landing (`/integrity/sessions`), Observation Diagnostics
+  (`/integrity/diagnostics?datasets=a,b&analysis=`), **Behavioral Comparison**
+  (`/integrity/comparison?datasets=a,b[,…]&a=<dataset>/<session>&b=<dataset>/<session>`) and
+  Research Protocols (`/integrity/protocols`). All values are rendered as text; tests inject markup
+  and check that no element is created. Light and dark themes use the existing tokens. Tests:
+  `studio/tests/unit/integrity.test.tsx`, `studio/tests/unit/comparison.test.tsx`.
+- **Population descriptors.** Every dataset carries a population derived from manifest metadata
+  (data kind, evidence category, cohort definition, recorded backend), never from outcomes:
+  synthetic fixture, historical scripted controls, scripted controls (local), Docker scripted
+  controls, latency-matched scripted controls (T1), exploratory agent, qualified agent, human
+  participant. Human participants are shown as unavailable until a consented dataset exists.
 
 ### API contract (all GET, read-only, implemented)
 
@@ -261,6 +271,8 @@ prototype checkout (`feat/research-studio`, uncommitted) was copied read-only an
 | Evidence inspector | `/api/v1/integrity/datasets/{id}/sessions/{session_id}/events/{seq}` | `evidence()`: provenance reference (index and SHA-256, never raw content), derived events |
 | Observation Diagnostics | `/api/v1/integrity/compare?datasets=a,b[,…]&analysis=descriptive\|inferential` | `compare()`: 2–6 datasets grouped by dataset (not by oracle labels); verdict, per-dimension status and explanation, blocking dimensions, limitations |
 | Detector registry | `/api/v1/integrity/detectors` | `detectors()` |
+| Behavioral Comparison | `/api/v1/integrity/lab/compare?datasets=a,b[,…]` | `lab_compare()`: 2–6 valid datasets grouped by dataset; descriptors (population, version, sessions, units, instrumentation, backend, clock, contract, provenance); both comparability verdicts; per-dataset feature distributions over sessions and per unit (temporal with continuous-clock values), sequence representations, feature catalogue with confounders; interpretation (observed, supporting artifacts, limitations, unjustified conclusions, evidence still required). Features are **withheld** when the descriptive verdict is not favourable; synthetic fixtures cannot be mixed with research data (400) |
+| Behavioral Comparison: trajectories | `/api/v1/integrity/lab/trajectories?a_dataset=&a_session=&b_dataset=&b_session=` | `lab_trajectories()`: two sessions' detector-visible events, progression, repetition, shared and one-sided event types, an order-preserving alignment (shared, divergent, only A, only B) with an explicit no-causation note |
 
 **Not routed (by design).** `research_view()` (oracle labels) and `diagnostics()` (grouping by
 oracle labels) are not exposed. The Studio has no blinding or access control to protect them.

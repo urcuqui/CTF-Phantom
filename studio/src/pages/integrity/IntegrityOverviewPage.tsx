@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Card, CardBody, CardHeader, PageHeader } from "@/components/ui/Card";
 import { StatTile } from "@/components/ui/MetricDefinition";
 import { EmptyState, ErrorState, LoadingState, Notice } from "@/components/ui/States";
-import { POPULATION_LABELS } from "@/features/integrity/labels";
+import { POPULATION_DETAIL_LABELS, POPULATION_LABELS } from "@/features/integrity/labels";
 import { MaturityBadge, ResearchNotice, VerdictBadge } from "@/features/integrity/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/services/api";
@@ -73,9 +73,10 @@ export function IntegrityOverviewPage() {
                 {pop.datasets.length ? (
                   <ul className="mt-2 space-y-1 text-xs">
                     {pop.datasets.map((d) => (
-                      <li key={d.dataset_id} className="flex justify-between gap-2">
+                      <li key={d.dataset_id} className="flex flex-wrap justify-between gap-x-2" title={d.population ? POPULATION_DETAIL_LABELS[d.population] ?? d.population : undefined}>
                         <Link to={`/integrity/datasets/${encodeURIComponent(d.dataset_id)}/sessions`} className="min-w-0 truncate font-mono hover:underline">{d.dataset_id}</Link>
                         <span className="shrink-0 text-fg-2 tabular-nums">{d.sessions} sessions · {d.independent_units ?? "?"} units</span>
+                        {d.population ? <span className="sr-only">, {POPULATION_DETAIL_LABELS[d.population] ?? d.population}</span> : null}
                       </li>
                     ))}
                   </ul>

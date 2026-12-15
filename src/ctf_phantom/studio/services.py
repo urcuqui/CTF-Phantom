@@ -58,6 +58,24 @@ DOCS = {
     "reproducing-first-experiment": ("Reproducing the first experiment", "reproducing-first-experiment.md",
                                      "documentation"),
     "research-studio": ("Research Studio", "research-studio.md", "documentation"),
+    # Integrity research line (ids equal file stems so relative links between them resolve).
+    "exploratory-agent-observation-protocol": ("Exploratory agent observation protocol (1.0, frozen)",
+                                               "research/exploratory-agent-observation-protocol.md", "integrity"),
+    "integrity-i3b-exploratory-campaign": ("Stage I3b: exploratory campaign and T1 results",
+                                           "research/integrity-i3b-exploratory-campaign.md", "integrity"),
+    "integrity-i3a-behavioural-characterization": (
+        "Stage I3a: behavioural characterisation", "research/integrity-i3a-behavioural-characterization.md",
+        "integrity"),
+    "integrity-i2-instrumentation-parity": ("Stage I2: instrumentation parity",
+                                            "research/integrity-i2-instrumentation-parity.md", "integrity"),
+    "cohort-definitions": ("Evidence categories and populations", "research/cohort-definitions.md", "integrity"),
+    "agent-qualification-status": ("Qualified-agent track: status and blockers",
+                                   "research/agent-qualification-status.md", "integrity"),
+    "human-baseline-prerequisites": ("Human baseline: prerequisites", "research/human-baseline-prerequisites.md",
+                                     "integrity"),
+    "integrity-studio": ("Integrity evidence in the Studio", "integrity-studio.md", "integrity"),
+    "studio-integrity-changeset": ("Studio integrity changeset and layering", "studio-integrity-changeset.md",
+                                   "integrity"),
 }
 
 

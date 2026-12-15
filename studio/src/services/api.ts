@@ -19,6 +19,8 @@ import type {
 } from "@/types/api";
 import type {
   CompareResult, DetectorEntry, EventEvidence, IntegrityDataset, IntegrityOverview, MaturityRow, SessionPage, SessionView,
+  LabCompare,
+  TrajectoryCompare,
 } from "@/types/integrity";
 
 export class ApiError extends Error {
@@ -99,4 +101,8 @@ export const api = {
     getJson<EventEvidence>(`/integrity/datasets/${enc(datasetId)}/sessions/${enc(sessionId)}/events/${seq}`),
   integrityCompare: (datasetIds: string[], analysis: string) =>
     getJson<CompareResult>("/integrity/compare", { datasets: datasetIds.join(","), analysis }),
+  integrityLabCompare: (datasetIds: string[]) =>
+    getJson<LabCompare>("/integrity/lab/compare", { datasets: datasetIds.join(",") }),
+  integrityLabTrajectories: (a: [string, string], b: [string, string]) =>
+    getJson<TrajectoryCompare>("/integrity/lab/trajectories", { a_dataset: a[0], a_session: a[1], b_dataset: b[0], b_session: b[1] }),
 };

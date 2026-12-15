@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader, KeyValue, PageHeader } from "@/components/ui/Card";
 import { EmptyState, ErrorState, LoadingState, Notice } from "@/components/ui/States";
 import { CountList, EvidenceBadge, ResearchNotice } from "@/features/integrity/shared";
+import { POPULATION_DETAIL_LABELS } from "@/features/integrity/labels";
 import { api } from "@/services/api";
 import type { IntegrityDataset } from "@/types/integrity";
 
@@ -30,6 +31,7 @@ function DatasetCard({ d, selected, onToggle }: { d: IntegrityDataset; selected:
       <CardBody className="space-y-4">
         {!d.valid ? <Notice tone="error" title="Dataset failed validation">{d.errors.join("; ") || "invalid"}</Notice> : null}
         <KeyValue items={[
+          ["Population", d.population ? `${POPULATION_DETAIL_LABELS[d.population] ?? d.population}: ${d.population_description ?? ""}` : "not derived"],
           ["Category", d.evidence_category ?? "unspecified"],
           ["Version", d.dataset_version ?? "unknown"],
           ["Sessions", d.sessions],

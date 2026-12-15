@@ -89,6 +89,8 @@ with its reason on the Settings page.
 | **Dataset Explorer** | Each integrity dataset: evidence status and label, instrumentation profile, coverage, backend, environment images, collectors, timing integrity, feature contract, provenance and declared limitations. Select 2–6 to compare. |
 | **Session Explorer** | Sessions of one dataset; observations and derived annotations shown separately, coverage, host-clock state and contract feature values (descriptive, no thresholds). An evidence inspector shows one event's provenance reference. Oracle labels are never shown. |
 | **Observation Diagnostics** | Whether datasets are suitable for a descriptive or an inferential analysis, with the status and explanation of each dimension and the limitations. Details: [integrity-studio.md](integrity-studio.md) §13. |
+| **Behavioral Comparison** | Research workspace for 2–6 datasets: (A) population, size, units, instrumentation and provenance; (B) descriptive and inferential suitability per dimension; (C) non-temporal, temporal and outcome features with per-unit medians, missing-data states and known confounders, plus sequence representations; (D) two recorded trajectories side by side with an alignment and evidence references; (E) what was observed, what supports it, what is not justified and what evidence is still needed. Unsuitable selections are explained instead of shown. Not a detection dashboard. |
+| **Sessions** and **Research Protocols** | Entry points: choose a dataset to browse its sessions; read the integrity protocols and reports. |
 | **Documentation** | The repository's research documents, rendered read-only from an allowlist. |
 | **Settings** | Theme (light / dark / system), Studio and evaluator versions, workspace path and skipped entries. |
 

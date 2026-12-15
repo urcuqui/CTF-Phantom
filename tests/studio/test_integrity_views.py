@@ -104,3 +104,67 @@ def test_no_integrity_root_gives_empty_views(tmp_path: Path, make_client: Callab
     client = make_client(empty)
     assert get_json(client, "/api/v1/integrity/overview")["datasets"] == 0
     assert get_json(client, "/api/v1/integrity/datasets") == []
+
+
+# --- Behavioural Comparison Lab ---------------------------------------------------------------------
+
+
+def test_lab_compares_datasets_with_both_verdicts_and_server_side_features(ic: TestClient) -> None:
+    lab = get_json(ic, "/api/v1/integrity/lab/compare?datasets=scripts-docker,agents-docker")
+    assert lab["supported"] is True and lab["unsupported_reason"] is None
+    assert lab["comparability"]["descriptive"]["verdict"] == "experimentally_matched"
+    assert lab["comparability"]["inferential"]["verdict"] == "not_suitable"
+    assert lab["datasets"]["scripts-docker"]["population"] == "docker_scripted_controls"
+    assert lab["datasets"]["agents-docker"]["population"] == "exploratory_agent"
+    assert lab["datasets"]["agents-docker"]["independent_units"] == 1
+    rc = lab["groups"]["agents-docker"]["features"]["request_count"]
+    assert rc["kind"] == "non_temporal" and rc["over_sessions"]["n"] == 3 and rc["per_unit_medians"] == [3.0]
+    assert {c["name"] for c in lab["catalogue"]} >= {"request_count", "median_inter_request_ms"}
+    assert all(c["confounders"] for c in lab["catalogue"])
+    interp = lab["interpretation"]
+    assert interp["not_justified"] and interp["limitations"] and interp["observed"]
+    assert any("More agent configurations" in m for m in interp["additional_evidence_required"])
+    text = ic.get("/api/v1/integrity/lab/compare?datasets=scripts-docker,agents-docker").text
+    assert not [w for w in BANNED if w in text]
+
+
+def test_lab_explains_unsuitable_selections_instead_of_showing_numbers(
+        ic: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ctf_phantom.integrity import behavioral_comparison
+    from ctf_phantom.integrity.evidence_service import EvidenceService
+
+    real = EvidenceService._compare
+
+    def blocked(self: EvidenceService, chosen: list, analysis: str) -> dict:  # type: ignore[type-arg]
+        out = real(self, chosen, analysis)
+        return {**out, "verdict": "not_suitable", "blocking": ["coverage"],
+                "verdict_explanation": "Not suitable for the proposed analysis: a blocking dimension differs."}
+
+    monkeypatch.setattr(EvidenceService, "_compare", blocked)
+    lab = get_json(ic, "/api/v1/integrity/lab/compare?datasets=scripts-docker,agents-docker")
+    assert lab["supported"] is False and lab["groups"] == {}
+    assert "Blocking: coverage" in lab["unsupported_reason"] and "not shown" in lab["unsupported_reason"]
+    assert lab["interpretation"]["observed"] == []
+    monkeypatch.setattr(EvidenceService, "_compare", real)
+
+    monkeypatch.setattr(behavioral_comparison, "population", lambda m, s: (
+        "synthetic_fixture" if m and m.dataset_id == "scripts-docker" else "exploratory_agent"))
+    assert "synthetic" in get_json(ic, "/api/v1/integrity/lab/compare?datasets=scripts-docker,agents-docker",
+                                   400)["error"]["message"]
+    get_json(ic, "/api/v1/integrity/lab/compare?datasets=agents-docker", 400)
+    get_json(ic, "/api/v1/integrity/lab/compare?datasets=agents-docker,missing", 404)
+
+
+def test_lab_trajectories_side_by_side(ic: TestClient) -> None:
+    a = get_json(ic, "/api/v1/integrity/datasets/scripts-docker/sessions")["items"][0]["session_id"]
+    b = get_json(ic, "/api/v1/integrity/datasets/agents-docker/sessions")["items"][0]["session_id"]
+    url = (f"/api/v1/integrity/lab/trajectories?a_dataset=scripts-docker&a_session={a}"
+           f"&b_dataset=agents-docker&b_session={b}")
+    t = get_json(ic, url)
+    assert t["a"]["dataset_id"] == "scripts-docker" and t["b"]["population"] == "exploratory_agent"
+    assert t["a"]["request_sequence"] == ["GET /", "GET /notes", "GET /login"]
+    assert [x["op"] for x in t["alignment"]] == ["shared"] and "implies no cause" in t["interpretation"]
+    assert "http_request" in t["shared_event_types"]
+    get_json(ic, url.replace(b, "unknown"), 404)
+    get_json(ic, url.replace("b_dataset=agents-docker", "b_dataset=../etc"), 400)
+    assert ic.post(url).status_code == 405
