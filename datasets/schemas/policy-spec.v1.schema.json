@@ -16,6 +16,7 @@
     "ai_assisted_human",
     "human_supervised_agent",
     "autonomous_agent",
+    "scripted_automation",
     "unknown"
    ],
    "title": "SolverProfile",
@@ -59,7 +60,7 @@
    "type": "string"
   },
   "taxonomy_version": {
-   "default": "1.0",
+   "default": "1.1",
    "title": "Taxonomy Version",
    "type": "string"
   }

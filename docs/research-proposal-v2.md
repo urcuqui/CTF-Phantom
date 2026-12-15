@@ -153,4 +153,4 @@ Unchanged from version 1, and extended:
   automated punitive enforcement.
 - **Human participants:** only under an approved protocol with informed consent.
 
-See [threat-model.md](threat-model.md) §9.
+See [threat-model.md](threat-model.md) §10.

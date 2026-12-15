@@ -1,5 +1,65 @@
 {
  "$defs": {
+  "CaptureStatus": {
+   "description": "How completely one observation category was captured for one session.",
+   "enum": [
+    "captured",
+    "partial",
+    "not_captured",
+    "capture_failed",
+    "unsupported"
+   ],
+   "title": "CaptureStatus",
+   "type": "string"
+  },
+  "CollectionProvenance": {
+   "additionalProperties": false,
+   "description": "How a session was collected. Research provenance: never part of a detector view.",
+   "properties": {
+    "collector": {
+     "maxLength": 64,
+     "title": "Collector",
+     "type": "string"
+    },
+    "environment_backend": {
+     "anyOf": [
+      {
+       "pattern": "^[a-z][a-z0-9_]{0,31}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Environment Backend"
+    },
+    "mechanism": {
+     "description": "e.g. runner_trace, platform_capture, phase7a_raw_log",
+     "pattern": "^[a-z][a-z0-9_]{0,63}$",
+     "title": "Mechanism",
+     "type": "string"
+    },
+    "timing_mode": {
+     "maxLength": 32,
+     "title": "Timing Mode",
+     "type": "string"
+    },
+    "timing_spec": {
+     "maxLength": 64,
+     "title": "Timing Spec",
+     "type": "string"
+    }
+   },
+   "required": [
+    "mechanism",
+    "collector",
+    "timing_spec",
+    "timing_mode"
+   ],
+   "title": "CollectionProvenance",
+   "type": "object"
+  },
   "CompletionStatus": {
    "enum": [
     "completed",
@@ -210,6 +270,16 @@
    "title": "ObservableEvent",
    "type": "object"
   },
+  "ObservationCategory": {
+   "description": "What a challenge operator can observe, by channel.",
+   "enum": [
+    "access_log",
+    "flag_validator",
+    "session_lifecycle"
+   ],
+   "title": "ObservationCategory",
+   "type": "string"
+  },
   "ObservationMode": {
    "enum": [
     "observation_only",
@@ -270,8 +340,38 @@
    "default": null,
    "title": "Challenge Version"
   },
+  "collection": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/CollectionProvenance"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
   "completion_status": {
    "$ref": "#/$defs/CompletionStatus"
+  },
+  "coverage": {
+   "anyOf": [
+    {
+     "additionalProperties": {
+      "$ref": "#/$defs/CaptureStatus"
+     },
+     "propertyNames": {
+      "$ref": "#/$defs/ObservationCategory"
+     },
+     "type": "object"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "Capture status per observation category. None: legacy artifact (derived from missing_observations by effective_coverage).",
+   "title": "Coverage"
   },
   "data_completeness": {
    "$ref": "#/$defs/DataCompleteness"

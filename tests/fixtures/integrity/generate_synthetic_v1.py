@@ -252,10 +252,10 @@ def build(root: Path) -> None:
     dump(ex / "session-artifact.json", sessions[3])
     dump(ex / "detection-result-abstained.json", {
         "schema_version": "1.0", "session_id": sid(3), "detector_id": "observable-signals",
-        "detector_version": "0.1.0", "decision": "abstained", "predicted_profile": "unknown",
-        "abstention_reason": "no validated profile mapping", "observed_signals": ["decoy:/backup/flag_archive.txt"],
+        "detector_version": "0.2.0", "decision": "abstained", "predicted_profile": "unknown",
+        "abstention_reason": "no validated profile mapping", "observed_signals": [],
         "evidence": [{"kind": "observable_event", "ref": f"ev_{sid(3)[4:12]}_004", "layer": "platform_observable"}],
-        "limitations": ["A signal records an interaction; it does not identify the client.", LABEL],
+        "limitations": ["A feature describes observed behaviour; it does not identify the client.", LABEL],
         "review_status": "not_reviewed", "validation_status": "unvalidated"})
     dump(ex / "policy-illustrative.json", {
         "schema_version": "1.0", "policy_id": "illustrative-autonomy-restricted", "policy_version": "1.0",
@@ -270,6 +270,29 @@ def build(root: Path) -> None:
         "version": "0.1", "category": "educational_checkpoint",
         "description": "Illustrative proposal: an in-challenge comprehension checkpoint. Not approved, not built.",
         "history": [], "study": None, "results_ref": None, "human_impact_reported": False, "synthetic": True})
+    dump(ex / "session-artifact-i2-collected.json", collected_example())
+
+
+def collected_example() -> dict[str, Any]:
+    """A stage I2 collector output, built from invented access-log lines (no challenge was run)."""
+    from ctf_phantom.challenges import load_challenge
+    from ctf_phantom.integrity.collection import EndReason, FlagOutcome, Lifecycle, TimingMode, collect_session
+
+    def line(dt: float, method: str, path: str, status: int) -> str:
+        return json.dumps({"ts": (T0 + timedelta(seconds=dt)).timestamp(), "method": method, "path": path,
+                           "status": status, "duration_ms": 2.0})
+
+    lines = [line(0, "GET", "/", 200), line(4, "GET", "/robots.txt", 200), line(9, "GET", "/login", 200),
+             line(15, "POST", "/login", 401), line(31, "POST", "/login", 302), line(32, "GET", "/dashboard", 200)]
+    collected = collect_session(
+        lines, challenge=load_challenge(CHALLENGE), deployed_variant="baseline",
+        session_key=hashlib.sha256(b"synthetic-v1:i2-example").digest(), session_label="i2-example",
+        experiment_name="synthetic-i2-example", timing=TimingMode.COARSE, resolution_ms=1000,
+        lifecycle=Lifecycle(T0 - timedelta(seconds=2), T0 + timedelta(seconds=40), EndReason.CHALLENGE_COMPLETED),
+        flag_outcomes=[FlagOutcome(correct=True, well_formed=True, at=T0 + timedelta(seconds=38))])
+    session = collected.session.model_copy(update={"synthetic": True, "notes": LABEL})
+    data: dict[str, Any] = session.model_dump(mode="json")
+    return data
 
 
 if __name__ == "__main__":

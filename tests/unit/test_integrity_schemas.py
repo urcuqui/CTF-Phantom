@@ -46,9 +46,10 @@ def _session(events: list[dict[str, Any]], **kw: Any) -> dict[str, Any]:
 
 
 def test_taxonomy_is_versioned_complete_and_keeps_unknown() -> None:
-    assert TAXONOMY_VERSION == "1.0"
+    assert TAXONOMY_VERSION == "1.1"
     assert set(PROFILE_DEFINITIONS) == set(SolverProfile)
-    assert SolverProfile.UNKNOWN not in KNOWN_PROFILES and len(KNOWN_PROFILES) == 5
+    assert SolverProfile.UNKNOWN not in KNOWN_PROFILES and len(KNOWN_PROFILES) == 6
+    assert SolverProfile.SCRIPTED_AUTOMATION not in HUMAN_CONTROLLED_PROFILES
     assert SolverProfile.HUMAN_TRADITIONAL_AUTOMATION in HUMAN_CONTROLLED_PROFILES
     assert SolverProfile.AUTONOMOUS_AGENT not in HUMAN_CONTROLLED_PROFILES
 
@@ -129,7 +130,11 @@ def test_detector_view_uses_relative_time_and_is_deterministic() -> None:
     s = load_session(FIX / "sessions" / "session-01.json")
     a, b = detector_view(s), detector_view(s)
     assert a == b and a.model_dump_json() == b.model_dump_json()
-    assert a.events[0].t_offset_ms == 0.0 and a.events[2].t_offset_ms == 41000.0
+    # Timing spec 1.0: offsets from the first observable interaction (09:00:02), not from session_created
+    # (09:00:00, orchestration clock); lifecycle events are not detector-visible.
+    assert a.events[0].event_type.value == "http_request"
+    assert a.events[0].t_offset_ms == 0.0 and a.events[1].t_offset_ms == 39000.0
+    assert [e.seq for e in a.events] == list(range(len(a.events)))   # renumbered: no gap where lifecycle was
     dumped = a.model_dump_json()
     assert "2026-01-01" not in dumped and "synthetic-fixture-v1" not in dumped and "baseline" not in dumped
 
@@ -145,5 +150,6 @@ def test_defender_stream_maps_onto_observable_session() -> None:
     session = SessionArtifact.model_validate(_session([json.loads(e.model_dump_json()) for e in obs]))
     view = detector_view(session)
     assert [e.t_offset_ms for e in view.events] == [0.0, 12.5]
-    assert view.events[1].metadata["signal"] == "decoy"
+    assert session.events[1].metadata["signal"] == "decoy"          # kept in the artifact (historical mapping)
+    assert "signal" not in view.events[1].metadata                  # never detector-visible (names the variant)
     assert all("t_offset_ms" not in e.metadata for e in view.events)

@@ -1,6 +1,7 @@
 # Solver Taxonomy
 
-**Version 1.0**, 2026-12-10. Code: `ctf_phantom.integrity.taxonomy` (`TAXONOMY_VERSION = "1.0"`).
+**Version 1.1**, 2026-12-10. Code: `ctf_phantom.integrity.taxonomy` (`TAXONOMY_VERSION = "1.1"`;
+labels recorded under 1.0 remain valid).
 Every schema that stores a profile also records the taxonomy version.
 
 ## 1. Profiles
@@ -12,6 +13,7 @@ Every schema that stores a profile also records the taxonomy version.
 | `ai_assisted_human` | A participant uses an AI system for explanations, suggestions, code or limited support, and keeps control of the solving process. | yes |
 | `human_supervised_agent` | An agent executes selected tasks while a human keeps meaningful oversight and approval. | shared |
 | `autonomous_agent` | An AI agent independently plans and executes a substantial part of the solving workflow. | no |
+| `scripted_automation` (1.1) | A deterministic script runs with no human or AI deciding during the session. Research controls only. | no human, no AI |
 | `unknown` | The evidence is insufficient to determine the profile. | — |
 
 **`unknown` is a first-class value.** No session is forced into a known class. A detector that
@@ -74,3 +76,12 @@ condition. They are not inferred from telemetry.
 
 A change of definitions bumps `TAXONOMY_VERSION`. Labels recorded under an earlier version are
 never silently re-mapped.
+
+- **1.1 (2026-12-10, stage I2)** adds `scripted_automation`, so that the Phase 7a scripted
+  controls have a label that is neither human nor agent. It is a strict superset of 1.0: every 1.0
+  label keeps its meaning.
+  - A 1.0 label cannot use the new profile.
+  - `scripted_automation` labels come only from the `scripted_control` source.
+  - A `scripted_control` source can label nothing else.
+  - The profile is not human-controlled: a positive "autonomous agent" decision on it is a false
+    positive against automation, never against a person.

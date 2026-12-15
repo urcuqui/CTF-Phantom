@@ -1,7 +1,8 @@
 # Phantom Integrity Studio: Design Specification
 
-2026-12-10. **Status: design direction (stage I5). Nothing in this document is implemented in
-this branch.**
+2026-12-10. **Status: design direction (stage I5).** Stage I2 added the read-only data layer for
+the lightweight evidence explorer (`ctf_phantom.integrity.evidence_service`, §13). No frontend
+code exists on this branch; the web views remain design.
 
 **Relation to the existing prototype.** A read-only Research Studio prototype (FastAPI and
 React) exists, uncommitted, on the `feat/research-studio` checkout. It documents itself in its
@@ -41,8 +42,8 @@ planned items as disabled "Planned" entries; under this rule they would be hidde
 |---|---|---|
 | Overview | any of the below | partial: experiments only |
 | Experiments, Trace Explorer | `results/<experiment>/` | **yes** (prototype) |
-| Sessions (Session Explorer) | `SessionArtifact` files | schema yes; empirical sessions **no** |
-| Datasets | dataset manifests | synthetic fixture only |
+| Sessions (Session Explorer) | `SessionArtifact` files | yes: I2 collector output, 280 scripted-control sessions (git-ignored), synthetic fixtures; empirical human sessions **no** |
+| Datasets | dataset manifests | synthetic fixture; `phase7a-scripted-controls` (controlled automation evidence, git-ignored) |
 | Detection | `DetectionResult` files and evaluation reports | baselines abstain; **no validated detector** |
 | Mitigations | `MitigationRecord` files | illustrative example only |
 | Policies | `PolicySpec` files | illustrative example only |
@@ -189,7 +190,7 @@ excess, decorative terminals, hacker stereotypes or gratuitous animation.
 ## 10. Security requirements (inherited and extended)
 
 The prototype's model applies unchanged. It is documented with the prototype on its branch;
-the integrity-layer controls are in [threat-model.md](threat-model.md) §9. In summary:
+the integrity-layer controls are in [threat-model.md](threat-model.md) §10. In summary:
 - loopback binding with a Host and Origin guard;
 - `GET`-only API;
 - symlink-free confined reads with size limits;
@@ -224,3 +225,65 @@ Additions for the integrity layer:
 3. Add Policies and Mitigations as read-only record viewers.
 4. Add the Detection workspace only after a non-synthetic evaluation report exists.
 5. Add Comparative trajectories and the Challenge Atlas last.
+
+## 13. Lightweight evidence explorer: integration approach (stage I2)
+
+**One Studio.** No second web application is created. The prototype on `feat/research-studio`
+stays the only Studio. Its checkout is uncommitted and was not modified. The integrity explorer
+is delivered in two parts:
+
+1. **Data layer (implemented).** `ctf_phantom.integrity.evidence_service.EvidenceService` is
+   framework-free, read-only and tested (`tests/unit/test_integrity_evidence_service.py`). Each
+   method returns plain JSON data, never HTML.
+2. **Routes and views (to do, once the prototype is committed and merged).** Add GET routes to
+   the prototype's existing FastAPI app under `/api/v1/integrity/…`. Add views to its existing
+   React app. The prototype's loopback binding, Host and Origin guard, CSP, symlink-free reads
+   and inert rendering apply unchanged.
+
+### API contract (all GET, read-only)
+
+| Priority | View | Route (proposed) | Service method |
+|---|---|---|---|
+| 1 | Overview | `/api/v1/integrity/overview` | `overview()`: datasets and sessions by evidence status, empirical-session count, validated-detector count, fixed maturity statements |
+| 2 | Session Explorer: list, filter, search | `/api/v1/integrity/datasets/{id}/sessions?completeness=&event_type=&search=&offset=&limit=` | `sessions()`: page size capped at 200 |
+| 2 | Session Explorer: detail and timeline | `/api/v1/integrity/datasets/{id}/sessions/{session_id}` | `session()`: separate `observations` and `annotations` (derived events), relative offsets, completeness, missing observations, source, provenance |
+| 3 | Dataset Explorer | `/api/v1/integrity/datasets` | `datasets()`: evidence status and label, validity, errors and warnings, partitions, grouping keys, limitations |
+| 4 | Detector Registry | `/api/v1/integrity/detectors` | `detectors()`: version, validation status, score semantics, limitations |
+| 5 | Evidence Inspector | `/api/v1/integrity/datasets/{id}/sessions/{session_id}/events/{seq}` | `evidence()`: one event, its provenance reference (raw-record index and SHA-256, never raw content), events derived from it |
+| 1 | Research maturity | `/api/v1/integrity/maturity` | `maturity()`: fixed rows (component, status, evidence) such as "qualified agent cohort: none", "human cohorts: none" (service 1.1) |
+| research-only | Ground truth | `/api/v1/integrity/research/datasets/{id}` (separate route, off by default) | `research_view(research_mode=True)`: refuses without the explicit flag; labels include `agent_cohort` (qualified or exploratory) |
+| research-only | Observation diagnostics | `/api/v1/integrity/research/datasets/{id}/diagnostics` | `diagnostics(research_mode=True)`: coverage, capture failures, provenance, comparability per cohort ([parity](research/integrity-i2-instrumentation-parity.md) §7) |
+
+### Evidence status (always displayed)
+
+`synthetic` · `scripted` · `empirical` · `historical` · `missing` · `unvalidated` · `unknown`.
+
+- A dataset whose only cohort is `scripted_automation` is `scripted`.
+- `overview()` also counts datasets by manifest `evidence_category` (`scripted_automation`,
+  `exploratory_agent`, `qualified_agent`, …). This is a dataset-level declaration, not a
+  per-session label. Exploratory and qualified datasets are never merged in any view.
+- `session()` shows per-category `coverage` (captured, partial, not captured, capture failed,
+  unsupported), whether it was declared or derived for a legacy artifact, and the collection
+  provenance. A capture failure is displayed as such, never as an empty session.
+- A session with no observations is `missing`.
+- A manifest that fails validation is `unvalidated`, and is listed with its errors.
+- Directories named `invalid` (negative test fixtures) and symlinked manifests are skipped.
+
+### Rules the data layer enforces
+
+- **No ground truth in ordinary views.** No profile, cohort, participant, model or seed appears in
+  `overview`, `datasets`, `sessions`, `session` or `evidence`. A test scans their output.
+  Manifest warnings about instrumentation differences between cohorts are replaced by a generic
+  warning in ordinary views; the details are in research-mode diagnostics.
+- **Observations versus annotations.** Derived events (`derived: true`) are returned under
+  `annotations`. Recorded events are returned under `observations`.
+- **No live monitoring, no enforcement.** The service reads stored files once per instance and
+  has no write path, no polling and no action endpoints.
+- **Safe rendering.** The service returns strings. The Studio's React views must render them as
+  text. Paths are attacker-controlled request data.
+
+### Visual identity
+
+"Scientific Cyber Integrity" (§9) in light and dark themes. Evidence status uses a dedicated
+badge per status, never colour alone. `scripted` and `synthetic` are visually distinct from
+`empirical`.

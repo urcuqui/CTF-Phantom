@@ -1,6 +1,6 @@
 # datasets/
 
-Schemas, fixtures and examples for the integrity research layer (stage I1). Specification:
+Schemas, fixtures and examples for the integrity research layer (stages I1 and I2). Specification:
 [docs/dataset-specification.md](../docs/dataset-specification.md).
 
 **Everything committed here is SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE.**
@@ -15,7 +15,7 @@ outside version control, under their study's data-handling plan.
 | [`schemas/`](schemas/) | JSON Schemas generated from the Pydantic models (`python -m ctf_phantom.integrity.schema_export`; a test checks they are in sync) |
 | [`fixtures/synthetic-v1/`](fixtures/synthetic-v1/) | ten invented sessions, research records (oracle), a manifest and two evaluation configs |
 | [`fixtures/invalid/`](fixtures/invalid/) | artifacts that each break one rule: oracle leak, unredacted secret, flag value, prohibited field, foreign event, undeclared partial data, partition leakage, hash mismatch, missing ground truth |
-| [`examples/`](examples/) | one session artifact, an abstaining detection result, an illustrative policy, a proposed mitigation record |
+| [`examples/`](examples/) | one session artifact, a stage I2 collector output built from invented log lines (`session-artifact-i2-collected.json`), an abstaining detection result, an illustrative policy, a proposed mitigation record |
 
 Fixtures are generated deterministically by
 [`tests/fixtures/integrity/generate_synthetic_v1.py`](../tests/fixtures/integrity/generate_synthetic_v1.py).
@@ -41,3 +41,15 @@ ctf-phantom dataset validate datasets/fixtures/synthetic-v1/manifest.json
 ctf-phantom dataset inspect datasets/fixtures/synthetic-v1/manifest.json
 ctf-phantom detection evaluate datasets/fixtures/synthetic-v1/evaluation-test.json
 ```
+
+**Not here: real datasets.** They are generated into the git-ignored `results/integrity_datasets/`
+and never committed. Each manifest declares its `evidence_category`:
+
+| Dataset | Category | Generator |
+|---|---|---|
+| `phase7a-scripted-controls-v1` / `-v1.1` | `scripted_automation` (access log only; historical, not comparable with runner-path cohorts) | `python -m ctf_phantom.integrity.convert_phase7a` ([doc](../docs/research/phase7a-scripted-control-dataset.md)) |
+| `scripted-controls-runner-v1` | `scripted_automation` (runner path, collector 2.0) | `python -m ctf_phantom.scripted_cohort` |
+| `phase6-qwen3-8b-exploratory-v1` | `exploratory_agent` (not Phase 6 qualified) | `ctf-phantom session export --agent-cohort exploratory --dataset-id …` |
+
+Check comparability before comparing any of them: `ctf-phantom dataset diagnose <manifests>`
+([instrumentation parity](../docs/research/integrity-i2-instrumentation-parity.md)).

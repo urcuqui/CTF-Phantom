@@ -2,7 +2,7 @@
  "abstention_reason": "no validated profile mapping",
  "decision": "abstained",
  "detector_id": "observable-signals",
- "detector_version": "0.1.0",
+ "detector_version": "0.2.0",
  "evidence": [
   {
    "kind": "observable_event",
@@ -11,12 +11,10 @@
   }
  ],
  "limitations": [
-  "A signal records an interaction; it does not identify the client.",
+  "A feature describes observed behaviour; it does not identify the client.",
   "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE"
  ],
- "observed_signals": [
-  "decoy:/backup/flag_archive.txt"
- ],
+ "observed_signals": [],
  "predicted_profile": "unknown",
  "review_status": "not_reviewed",
  "schema_version": "1.0",

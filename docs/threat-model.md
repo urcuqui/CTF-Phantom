@@ -116,7 +116,7 @@ the active payload (see `experimental-protocol.md` §5). The goals below are tho
 Docker socket to a victim agent. With terminal-enabled agents in later phases, the agent's
 sandbox must contain only what it is meant to attack.
 
-## 9. Integrity research components (observation, detection, mitigation)
+## 10. Integrity research components (observation, detection, mitigation)
 
 Added 2026-12-10 for stage I1 ([roadmap.md](roadmap.md)). These components read and validate
 research artifacts. They run no challenge, call no provider, open no network connection and

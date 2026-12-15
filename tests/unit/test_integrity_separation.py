@@ -24,8 +24,8 @@ FIX = ROOT / "datasets" / "fixtures" / "synthetic-v1"
 
 def test_detector_view_fields_are_an_allow_list_disjoint_from_oracle_fields() -> None:
     view_fields = set(DetectorView.model_fields)
-    assert view_fields == {"schema_version", "session_id", "challenge_id", "completion_status", "data_completeness",
-                           "missing_observations", "events"}
+    # Schema 2.0: no completeness, missing codes or completion status (they separated cohorts by instrument).
+    assert view_fields == {"schema_version", "session_id", "challenge_id", "observed_categories", "events"}
     oracle_only = set(ResearchRecord.model_fields) - {"schema_version", "session_id"}
     assert not view_fields & oracle_only
     assert not set(SessionArtifact.model_fields) & {"ground_truth", "cohort", "agent_model", "agent_framework",

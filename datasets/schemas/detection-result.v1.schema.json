@@ -146,6 +146,7 @@
     "ai_assisted_human",
     "human_supervised_agent",
     "autonomous_agent",
+    "scripted_automation",
     "unknown"
    ],
    "title": "SolverProfile",

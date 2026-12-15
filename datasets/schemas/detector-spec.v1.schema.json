@@ -2,9 +2,30 @@
  "$defs": {
   "FeatureSpec": {
    "additionalProperties": false,
+   "description": "One entry of the detector feature contract (``integrity.detection.features``).",
    "properties": {
+    "comparability": {
+     "default": "",
+     "description": "Conditions under which values compare across cohorts.",
+     "title": "Comparability",
+     "type": "string"
+    },
+    "confounders": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Confounders",
+     "type": "array"
+    },
     "definition": {
      "title": "Definition",
+     "type": "string"
+    },
+    "justification": {
+     "default": "",
+     "description": "Why the feature may carry behavioural information (a hypothesis, not a validated indicator).",
+     "title": "Justification",
      "type": "string"
     },
     "missing_when": {
@@ -16,6 +37,21 @@
      "pattern": "^[a-z][a-z0-9_]{0,63}$",
      "title": "Name",
      "type": "string"
+    },
+    "observation_source": {
+     "default": "",
+     "description": "Where the underlying observations come from.",
+     "title": "Observation Source",
+     "type": "string"
+    },
+    "required_coverage": {
+     "default": [],
+     "description": "Observation categories that must be captured in full.",
+     "items": {
+      "type": "string"
+     },
+     "title": "Required Coverage",
+     "type": "array"
     },
     "required_event_types": {
      "default": [],
@@ -121,12 +157,12 @@
    "default": "none"
   },
   "supported_input_schema": {
-   "default": "1.0",
+   "default": "2.0",
    "title": "Supported Input Schema",
    "type": "string"
   },
   "taxonomy_version": {
-   "default": "1.0",
+   "default": "1.1",
    "title": "Taxonomy Version",
    "type": "string"
   },

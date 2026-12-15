@@ -22,12 +22,19 @@ authoritative for the Phase 7a runs.
   consent.
 - **No oracle keys in metadata.** `ObservableEvent.metadata` refuses research-only keys
   (`ground_truth`, `cohort`, `agent_model`, `provider`, `population`, `label`, …).
-- **One bridge, an allow-list.** `detector_view()` is the only bridge to detectors. It copies:
-  - events, with absolute timestamps replaced by relative offsets;
-  - completeness and completion status;
-  - the challenge id.
+- **One bridge, an allow-list.** `detector_view()` (detector view **2.0**) is the only bridge to
+  detectors. It copies:
+  - the challenge id;
+  - the fully captured observation categories (for eligibility and abstention only);
+  - events from the per-type field allow-list `DETECTOR_EVENT_FIELDS`, with `seq` renumbered and
+    challenge-clock offsets only.
 
-  It drops experiment ids, conditions, policy versions, provenance and wall-clock time. Each of
+  It drops:
+  - experiment ids, conditions, policy versions, provenance and wall-clock time;
+  - data completeness, missing-observation codes, lifecycle events and `response_ms`.
+
+  The authoritative list is in
+  [integrity-i2-instrumentation-parity.md](research/integrity-i2-instrumentation-parity.md) §5. Each of
   these has leaked cell identity in earlier work (Phase 7a: dates and orderings).
 - **One call site.** `run_detector()` accepts a `DetectorView` and nothing else.
 - **Tests.** `tests/unit/test_integrity_separation.py` checks that:
@@ -78,7 +85,9 @@ loss of detector-relevant fields.
 | `policy_version` | the competition policy in force, if any |
 | `completion_status` | `completed`, `incomplete`, `interrupted`, `invalid` |
 | `data_completeness` | `complete`, `partial`, `missing` |
-| `missing_observations` | **required** when data is partial or missing: what is missing, and why |
+| `missing_observations` | **required** when data is partial or missing: `"<code>: <detail>"` with a controlled `MissingObservation` code. Not shown to detectors (detector view 2.0) |
+| `coverage` | capture status per category (`access_log`, `flag_validator`, `session_lifecycle`): `captured`, `partial`, `not_captured`, `capture_failed`, `unsupported`. `complete` requires every category `captured`. Collector 1.0 artifacts have none and get a conservative derived coverage |
+| `collection` | collection provenance: mechanism, environment backend, collector version, timing spec, timing mode. Research and diagnostics only |
 | `events` | same session and challenge; unique ids; `seq` strictly ordered |
 | `provenance` | platform-observable references only |
 | `synthetic` | `true` for development fixtures |
@@ -133,6 +142,30 @@ in Phase 7a ([observability review](research/phase-7a-defender-observability.md)
 
 Adding session keys requires a new challenge version and re-pinning; it waits for the frozen
 Phase 6 baseline ([session-observability design](research/phase-7a-session-observability-design.md)).
+
+## 7a. Stage I2 collector
+
+Stage I2 collects from these existing records **without changing the challenge**:
+
+- the access log;
+- flag-validator outcomes;
+- lifecycle times.
+
+The collector is `phantom_001.observation` **2.0** since 2026-12-15 (1.0 before). One
+normalisation (`normalize_capture`) serves every collection path, and timing follows
+`phantom_001.timing` 1.0 ([instrumentation parity](research/integrity-i2-instrumentation-parity.md)).
+It adds:
+
+- keyed pseudonymous session and experiment ids;
+- lifecycle events;
+- derived state transitions and artifact accesses, marked `derived`;
+- flag outcomes without values;
+- controlled missing-observation codes;
+- three timing modes (`relative`, `coarse`, `order_only`);
+- per-record provenance hashes.
+
+Absolute times are omitted by default. Specification and limits:
+[integrity-i2-controlled-observation.md](research/integrity-i2-controlled-observation.md).
 
 ## 8. Consent
 

@@ -97,6 +97,9 @@ and call no provider. See [detection-framework.md](docs/detection-framework.md) 
 
 | Command | Purpose |
 |---|---|
+| `ctf-phantom session export <traces> --out <dir>` | Stage I2: export observation-only session artifacts (and separate oracle records) from finished Phantom-001 traces. Agent traces need `--agent-cohort qualified\|exploratory`; `--dataset-id` also writes a manifest |
+| `ctf-phantom dataset diagnose <manifest>...` | Observation diagnostics: coverage, timing, capture errors, feature availability and a comparability verdict across cohorts (data quality, not evidence about solvers) |
+| `ctf-phantom session verify <artifact> --trace <trace> --key-file <key>` | Check a session artifact against its source trace (provenance hashes, exact re-collection) |
 | `ctf-phantom session validate <artifact>` | Validate a platform-observable session artifact: schema, redaction, oracle separation, consistency |
 | `ctf-phantom dataset validate <manifest>` | Hashes, path confinement, partition leakage, label sources, consent rules |
 | `ctf-phantom dataset inspect <manifest>` | Composition, ground-truth availability, completeness, sessions next to independent units |
@@ -123,8 +126,9 @@ src/ctf_phantom/
   tools/          scope-guarded http_request, submit_flag, terminate
   tracing/        JSONL event schema + recorder
   defender/       Phase 7a defender view: event schema 0.2, adapter, signal detectors, controls
-  integrity/      stage I1: taxonomy, observable events, sessions, ground truth (oracle), datasets,
-                  detection interface and evaluation, policy, mitigation records
+  integrity/      stages I1–I2: taxonomy, observable events, sessions, ground truth (oracle), datasets,
+                  detection interface and evaluation, policy, mitigation records, observation-only
+                  collector, Phase 7a control conversion, read-only evidence service
   runner.py       experiment orchestration and provenance
   cli.py          Typer CLI
 challenges/phantom_001/   app, Dockerfile, compose, gateway, challenge.yaml, variants/
@@ -292,6 +296,12 @@ dry run, and evaluator regression tests (golden v2 traces and frozen v1 traces).
 * [Detection framework](docs/detection-framework.md) · [Mitigation framework](docs/mitigation-framework.md)
 * [CTF agent detection protocol (draft)](docs/research/ctf-agent-detection-protocol.md) · [Participant study protocol (draft, needs ethics review)](docs/research/participant-study-protocol.md)
 * [Phantom Integrity Studio design](docs/integrity-studio.md)
+* [Stage I2: controlled behavioural observation](docs/research/integrity-i2-controlled-observation.md) · [I2 instrumentation parity (collector 2.0)](docs/research/integrity-i2-instrumentation-parity.md)
+* [Evidence categories and cohorts](docs/research/cohort-definitions.md) · [Exploratory agent observation protocol (draft)](docs/research/exploratory-agent-observation-protocol.md)
+* [Stage I1 scientific correctness review](docs/research/integrity-i1-scientific-review.md)
+* [Phase 7a scripted-control dataset](docs/research/phase7a-scripted-control-dataset.md)
+* [Agent qualification status and cohort requirements](docs/research/agent-qualification-status.md)
+* [Branch integration report](docs/research/branch-integration-report.md)
 * [Historical research index](docs/research/historical-research-index.md)
 * [Research program: scope, capability inventory and roadmap](docs/research/research-program.md)
 * [Phase 6: Phantom-001 baseline capability qualification protocol](docs/research/phantom-001-baseline-qualification.md)

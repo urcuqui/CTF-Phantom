@@ -26,17 +26,29 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from ctf_phantom.integrity import INTEGRITY_SCHEMA_VERSION, SYNTHETIC_LABEL
-from ctf_phantom.integrity.groundtruth import LabelSource, ResearchRecord, load_research_records
+from ctf_phantom.integrity.groundtruth import AgentCohort, LabelSource, ResearchRecord, load_research_records
 from ctf_phantom.integrity.observation import CHALLENGE_ID_PATTERN, SESSION_ID_PATTERN
 from ctf_phantom.integrity.safe_io import UnsafeArtifactError, confined_path, load_json, sha256_file
 from ctf_phantom.integrity.sessions import SessionArtifact, load_session
-from ctf_phantom.integrity.taxonomy import TAXONOMY_VERSION, SolverProfile
+from ctf_phantom.integrity.taxonomy import SUPPORTED_TAXONOMY_VERSIONS, TAXONOMY_VERSION, SolverProfile
 
 
 class DataKind(StrEnum):
     SYNTHETIC_FIXTURE = "synthetic_fixture"
     EMPIRICAL = "empirical"
     HISTORICAL = "historical"
+
+
+class EvidenceCategory(StrEnum):
+    """What kind of evidence a dataset holds. Never pooled silently (docs/research/cohort-definitions.md)."""
+
+    SYNTHETIC_FIXTURE = "synthetic_fixture"                        # software tests only
+    SCRIPTED_AUTOMATION = "scripted_automation"                    # recorded deterministic scripts
+    EXPLORATORY_AGENT = "exploratory_agent"                        # autonomous, not Phase 6 qualified
+    QUALIFIED_AGENT = "qualified_agent"                            # autonomous, Phase 6 qualified
+    HUMAN_PARTICIPANT = "human_participant"                        # future; consent and ethics required
+    AI_ASSISTED_HUMAN = "ai_assisted_human"                        # future; consent and ethics required
+    MIXED = "mixed"                                                # several cohorts; compared, never pooled
 
 
 class Partition(StrEnum):
@@ -112,6 +124,7 @@ class DatasetManifest(_Model):
     dataset_id: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,128}$")
     dataset_version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
     data_kind: DataKind
+    evidence_category: EvidenceCategory | None = None
     evidence_label: str | None = None
     taxonomy_version: str = TAXONOMY_VERSION
     collection_protocol: str
@@ -135,10 +148,15 @@ class DatasetManifest(_Model):
         problems = []
         if self.schema_version != INTEGRITY_SCHEMA_VERSION:
             problems.append(f"unsupported manifest schema {self.schema_version!r}")
+        if self.taxonomy_version not in SUPPORTED_TAXONOMY_VERSIONS:
+            problems.append(f"unsupported taxonomy version {self.taxonomy_version!r}")
         if self.data_kind is DataKind.SYNTHETIC_FIXTURE and self.evidence_label != SYNTHETIC_LABEL:
             problems.append(f"synthetic datasets must set evidence_label to {SYNTHETIC_LABEL!r}")
         if self.data_kind is not DataKind.SYNTHETIC_FIXTURE and self.evidence_label == SYNTHETIC_LABEL:
             problems.append("only synthetic datasets may carry the synthetic-fixture label")
+        if (self.evidence_category is EvidenceCategory.SYNTHETIC_FIXTURE) != (
+                self.data_kind is DataKind.SYNTHETIC_FIXTURE) and self.evidence_category is not None:
+            problems.append("evidence_category synthetic_fixture and data_kind synthetic_fixture go together")
         humans = any(c.profile in HUMAN_PROFILES for c in self.cohorts)
         if self.data_kind is DataKind.EMPIRICAL and humans:
             c = self.consent
@@ -212,9 +230,16 @@ def validate_manifest(manifest_path: Path) -> ValidationReport:
     root = manifest_path.parent
     for problem in partition_overlaps(manifest):
         report.error(f"partition leakage: {problem}")
+    primary = manifest.grouping_keys[0] if manifest.grouping_keys else None
     for key in manifest.grouping_keys:
         missing = [s.session_id for s in manifest.sessions if key not in s.groups]
-        if missing:
+        partitioned = [s.session_id for s in manifest.sessions
+                       if key not in s.groups and s.partition is not Partition.UNASSIGNED]
+        if key is primary and partitioned:
+            # Without the primary unit, a participant could span partitions undetected and would be
+            # counted as an independent unit.
+            report.error(f"{len(partitioned)} partitioned session(s) lack the primary grouping key {key.value!r}")
+        elif missing:
             report.warnings.append(f"{len(missing)} session(s) lack grouping key {key.value!r}")
     declared_challenges = {c.challenge_id for c in manifest.challenge_versions}
     for entry in manifest.sessions:
@@ -253,11 +278,61 @@ def validate_manifest(manifest_path: Path) -> ValidationReport:
                 report.error(f"{rec.session_id}: label source {src.value!r} is not declared")
             if rec.synthetic != (manifest.data_kind is DataKind.SYNTHETIC_FIXTURE):
                 report.error(f"{rec.session_id}: research record synthetic flag disagrees with data_kind")
+            category = manifest.evidence_category
+            expected = None
+            if category is EvidenceCategory.EXPLORATORY_AGENT:
+                expected = AgentCohort.EXPLORATORY
+            elif category is EvidenceCategory.QUALIFIED_AGENT:
+                expected = AgentCohort.QUALIFIED
+            if category is not None and expected is not None and rec.agent_cohort is not expected:
+                report.error(f"{rec.session_id}: a {category.value} dataset holds a record with agent cohort "
+                             f"{rec.agent_cohort.value if rec.agent_cohort else None!r}")
+            if (category is EvidenceCategory.SCRIPTED_AUTOMATION
+                    and rec.ground_truth.profile is not SolverProfile.SCRIPTED_AUTOMATION):
+                report.error(f"{rec.session_id}: a scripted_automation dataset holds a "
+                             f"{rec.ground_truth.profile.value} record")
             report.records[rec.session_id] = rec
+    report.warnings.extend(instrumentation_differences(report))
     unlabelled = [s.session_id for s in manifest.sessions if s.session_id not in report.records]
     if unlabelled:
         report.warnings.append(f"{len(unlabelled)} session(s) have no research record (ground truth unavailable)")
     return report
+
+
+def instrumentation_by_profile(report: ValidationReport) -> dict[str, dict[str, list[str]]]:
+    """Instrumentation signature values per cohort (research-only view)."""
+    from ctf_phantom.integrity.diagnostics import cohort_key, session_signature
+
+    out: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    for sid, session in report.sessions.items():
+        group = cohort_key(report.records.get(sid))
+        out[group]["event_types"].update(e.event_type.value for e in session.events)
+        for k, v in session_signature(session).items():
+            out[group][k].add(v)
+    return {p: {k: sorted(v) for k, v in sorted(d.items())} for p, d in sorted(out.items())}
+
+
+def instrumentation_differences(report: ValidationReport) -> list[str]:
+    """Warn when cohorts were observed through different instrumentation.
+
+    A detector can learn the instrument instead of the behaviour. Since collector 2.0 this compares
+    the full instrumentation signature (coverage, collector, timing, mode, condition, challenge,
+    backend, mechanism; ``integrity.diagnostics``), not only the observation source, which every
+    I2 path shares and which therefore could never reveal a difference (review finding L6)."""
+    from ctf_phantom.integrity.diagnostics import cohort_key, comparability
+
+    groups: dict[str, list[SessionArtifact]] = defaultdict(list)
+    for sid, session in report.sessions.items():
+        key = cohort_key(report.records.get(sid))
+        if key not in ("no_record", "unknown"):
+            groups[key].append(session)
+    if len(groups) < 2:
+        return []
+    verdict = comparability(groups)
+    out = [f"instrumentation differs by cohort (blocks detector evaluation): {b}" for b in verdict["blocking"]]
+    out += [f"comparability limitation: {lim}" for lim in verdict["limitations"]
+            if "differs" in lim]
+    return out
 
 
 def inspect_summary(report: ValidationReport) -> dict[str, Any]:
@@ -275,11 +350,13 @@ def inspect_summary(report: ValidationReport) -> dict[str, Any]:
     status = Counter(sess.completion_status.value for sess in report.sessions.values())
     return {
         "dataset": f"{m.dataset_id} {m.dataset_version}", "data_kind": m.data_kind.value,
+        "evidence_category": m.evidence_category.value if m.evidence_category else None,
         "evidence_label": m.evidence_label, "valid": report.valid,
         "sessions": len(m.sessions),
         "independent_units": {"key": primary.value if primary else None, "count": len(units)},
         "ground_truth_by_partition": {p: dict(c) for p, c in sorted(by_partition.items())},
         "data_completeness": dict(completeness), "completion_status": dict(status),
         "label_sources": [s.value for s in m.label_sources], "evaluation_scope": m.evaluation_scope.value,
+        "instrumentation_by_profile": instrumentation_by_profile(report),
         "known_limitations": list(m.known_limitations), "errors": report.errors, "warnings": report.warnings,
     }

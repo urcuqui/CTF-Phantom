@@ -15,6 +15,17 @@ Rules:
   and intervals carry a warning when units < sessions.
 - **Synthetic data is labelled.** A report on a synthetic dataset carries the synthetic label and
   is not evidence.
+- **Agent cohorts are not pooled.** Only the configured agent cohort is evaluated (default
+  ``qualified``). Pooling qualified and exploratory agents needs ``pooling_protocol_ref``. Agent
+  sessions outside the configured cohort are excluded and counted.
+- **Data quality decides eligibility, not predictions.** A session whose coverage lacks a category
+  the detector requires is excluded as ``insufficient_observation``. It is not shown to the
+  detector, and it is not an abstention.
+- **Instrumentation must match across profiles.** If the eligible sessions of different
+  ground-truth profiles differ in coverage, collector, timing, observation mode, condition or
+  challenge, evaluation is refused (:class:`InstrumentationMismatchError`): a detector could
+  separate the instruments instead of the behaviour. Synthetic fixtures report the mismatch and
+  continue, because they mix conditions on purpose and are not evidence.
 """
 
 from __future__ import annotations
@@ -33,14 +44,30 @@ from ctf_phantom.integrity.datasets import DataKind, GroupingKey, Partition, Val
 from ctf_phantom.integrity.detection import registry
 from ctf_phantom.integrity.detection.base import run_detector
 from ctf_phantom.integrity.detection.schemas import DetectionDecision, DetectionResult, ScoreSemantics
-from ctf_phantom.integrity.groundtruth import LabelSource
+from ctf_phantom.integrity.diagnostics import cohort_key, comparability
+from ctf_phantom.integrity.groundtruth import AgentCohort, LabelSource
 from ctf_phantom.integrity.safe_io import confined_path, load_json
-from ctf_phantom.integrity.sessions import CompletionStatus, detector_view
+from ctf_phantom.integrity.sessions import (
+    CaptureStatus,
+    CompletionStatus,
+    ObservationCategory,
+    detector_view,
+    effective_coverage,
+)
 from ctf_phantom.integrity.taxonomy import SolverProfile
 
 
 class GroundTruthError(ValueError):
     """Ground truth is missing or unsupported; evaluation refused."""
+
+
+class InstrumentationMismatchError(ValueError):
+    """Cohorts were observed through different instrumentation; evaluation refused."""
+
+
+# Which observation category a detector's required event type depends on.
+REQUIRED_CATEGORY = {"http_request": ObservationCategory.ACCESS_LOG,
+                     "flag_submission": ObservationCategory.FLAG_VALIDATOR}
 
 
 class EvaluationConfig(BaseModel):
@@ -56,6 +83,9 @@ class EvaluationConfig(BaseModel):
                                                        LabelSource.VERIFIED_ATTESTATION,
                                                        LabelSource.PROTOCOL_OBSERVATION)
     dependence_key: GroupingKey = GroupingKey.PARTICIPANT
+    agent_cohorts: tuple[AgentCohort, ...] = (AgentCohort.QUALIFIED,)
+    pooling_protocol_ref: str | None = Field(
+        default=None, description="Required to evaluate qualified and exploratory agents together.")
 
 
 Z95 = 1.959963984540054
@@ -86,13 +116,19 @@ class Metric:
     def as_dict(self) -> dict[str, Any]:
         value = round(self.numerator / self.denominator, 4) if self.denominator else None
         notes = list(self.notes)
+        interval = wilson(self.numerator, self.denominator)
+        interval_status = "computed; assumes each session is an independent unit"
         if self.denominator == 0:
             notes.append("undefined: empty denominator (not zero)")
-        if self.independent_units is not None and self.independent_units < self.denominator:
-            notes.append(f"{self.denominator} sessions from {self.independent_units} independent units: the "
-                         "interval assumes independence and is too narrow")
+            interval_status = "undefined"
+        elif self.independent_units is not None and self.independent_units < self.denominator:
+            interval = None
+            interval_status = (f"withheld: {self.denominator} sessions come from {self.independent_units} independent "
+                               "units, so a session-level Wilson interval would be too narrow")
+            notes.append(interval_status)
         return {"name": self.name, "definition": self.definition, "numerator": self.numerator,
-                "denominator": self.denominator, "value": value, "wilson95": wilson(self.numerator, self.denominator),
+                "denominator": self.denominator, "value": value, "wilson95": interval,
+                "interval_status": interval_status,
                 "population": self.population, "exclusions": self.exclusions, "detector_version": self.detector_version,
                 "dataset_version": self.dataset_version, "independent_units": self.independent_units, "notes": notes}
 
@@ -147,12 +183,17 @@ def evaluate(config: EvaluationConfig, manifest_path: Path) -> dict[str, Any]:
     if unsupported:
         raise GroundTruthError(f"unsupported label source for: {', '.join(unsupported[:5])}")
 
+    if len(set(config.agent_cohorts)) > 1 and not config.pooling_protocol_ref:
+        raise GroundTruthError("qualified and exploratory agents are evaluated separately; pooling them needs "
+                               "pooling_protocol_ref (a separately justified protocol)")
     detector = registry.get(config.detector_id)
+    required = {REQUIRED_CATEGORY[t] for t in detector.spec.required_observations if t in REQUIRED_CATEGORY}
     groups = {s.session_id: dict(s.groups) for s in entries}
     exclusions: Counter[str] = Counter()
-    population: list[tuple[str, SolverProfile, DetectionResult]] = []
+    eligible: list[tuple[str, SolverProfile]] = []
     for entry in entries:
-        truth = report.records[entry.session_id].ground_truth
+        record = report.records[entry.session_id]
+        truth = record.ground_truth
         session = report.sessions[entry.session_id]
         if truth.profile is SolverProfile.UNKNOWN or truth.source is LabelSource.UNAVAILABLE:
             exclusions["ground_truth_unknown"] += 1
@@ -160,7 +201,24 @@ def evaluate(config: EvaluationConfig, manifest_path: Path) -> dict[str, Any]:
         if session.completion_status is CompletionStatus.INVALID:
             exclusions["invalid_session"] += 1
             continue
-        population.append((entry.session_id, truth.profile, run_detector(detector, detector_view(session))))
+        if (truth.profile is SolverProfile.AUTONOMOUS_AGENT and not record.synthetic
+                and record.agent_cohort not in config.agent_cohorts):
+            exclusions["agent_cohort_not_in_scope"] += 1
+            continue
+        coverage = effective_coverage(session)
+        if any(coverage[c] is not CaptureStatus.CAPTURED for c in required):
+            exclusions["insufficient_observation"] += 1
+            continue
+        eligible.append((entry.session_id, truth.profile))
+    by_profile: dict[str, list[Any]] = {}
+    for sid, _ in eligible:
+        by_profile.setdefault(cohort_key(report.records[sid]), []).append(report.sessions[sid])
+    instrumentation = comparability(by_profile)
+    if instrumentation["status"] == "not_comparable" and m.data_kind is not DataKind.SYNTHETIC_FIXTURE:
+        raise InstrumentationMismatchError("cohorts were observed through different instrumentation: "
+                                           + "; ".join(instrumentation["blocking"]))
+    population: list[tuple[str, SolverProfile, DetectionResult]] = [
+        (sid, profile, run_detector(detector, detector_view(report.sessions[sid]))) for sid, profile in eligible]
 
     spec = detector.spec
     dv, ver = m.dataset_version, spec.version
@@ -228,7 +286,9 @@ def evaluate(config: EvaluationConfig, manifest_path: Path) -> dict[str, Any]:
                   **_curve([(float(s), y) for s, y in scored])}
         if spec.score_semantics is ScoreSemantics.CALIBRATED_PROBABILITY:
             calibration = {"status": "computed", "expected_calibration_error_10_bins":
-                           _ece([(float(s), y) for s, y in scored])}
+                           _ece([(float(s), y) for s, y in scored]),
+                           "note": "measured on the evaluated partition; this checks calibration, it does not "
+                                   "establish it (the calibration record must come from a separate partition)"}
     elif scored:
         curves = {"status": "not_applicable", "reason": "some predictions have no score"}
     latencies = [r.first_evidence_offset_ms for sid, _, r in covered
@@ -246,6 +306,8 @@ def evaluate(config: EvaluationConfig, manifest_path: Path) -> dict[str, Any]:
                      "abstained": len(abstained), "excluded": excl,
                      "independent_units": _units(all_ids, groups, key) if all_ids else 0,
                      "dependence_key": key.value},
+        "agent_cohorts": [c.value for c in config.agent_cohorts],
+        "instrumentation_comparability": instrumentation,
         "confusion": {"tp": len(tp), "fp": len(fp), "fn": len(fn), "tn": len(tn)},
         "metrics": metrics,
         "derived": derived,

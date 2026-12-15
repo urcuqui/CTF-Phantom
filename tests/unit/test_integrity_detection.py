@@ -29,7 +29,7 @@ from ctf_phantom.integrity.detection.schemas import (
     ScoreSemantics,
 )
 from ctf_phantom.integrity.evidence import EvidenceKind, EvidenceRef
-from ctf_phantom.integrity.sessions import DataCompleteness, DetectorView, detector_view, load_session
+from ctf_phantom.integrity.sessions import DetectorView, detector_view, load_session
 from ctf_phantom.integrity.taxonomy import SolverProfile
 from tests.conftest import ROOT
 
@@ -93,27 +93,32 @@ def test_registered_baselines_never_predict_and_are_unvalidated() -> None:
 def test_traditional_automation_is_not_labelled_autonomous() -> None:
     view = _view(2)  # scanner-like burst of 404s from a human with a conventional tool
     feats = _feat(view)
-    assert feats["not_found_count"] == 5 and feats["median_inter_event_ms"] is not None
+    assert feats["not_found_count"] == 5 and feats["median_inter_request_ms"] is not None
     r = run_detector(registry.get("observable-signals"), view)
     assert r.predicted_profile is SolverProfile.UNKNOWN and r.observed_signals == ()
 
 
 def test_missing_observations_are_not_suspicious() -> None:
     view = _view(8)
-    assert view.data_completeness is DataCompleteness.MISSING
-    assert all(f.value is None and "missing" in (f.missing_reason or "") for f in extract_features(view))
+    assert view.observed_categories == ()
+    assert all(f.value is None and "not captured" in (f.missing_reason or "") for f in extract_features(view))
     r = run_detector(registry.get("observable-signals"), view)
-    assert r.abstention_reason == "session telemetry is missing" and not r.observed_signals and not r.evidence
+    assert r.abstention_reason == "access log not captured in full" and not r.observed_signals and not r.evidence
+    # Session 5 has an uncoded gap ("access log truncated..."): no category can vouch for an absence, so
+    # counts are unknown rather than zero. (Collector 1.0 reported a 2000 ms duration here, measured from
+    # session_created on the orchestration clock: the overhead the timing spec now excludes.)
     partial = _feat(_view(5))
-    assert partial["not_found_count"] == "an http_request has no status"
-    assert partial["observed_duration_ms"] == 2000.0
+    assert partial["request_count"] == "access_log was not captured in full; requests are unknown, not absent"
+    assert partial["observed_duration_ms"] == partial["request_count"]
 
 
-def test_signals_are_reported_as_evidence_not_classification() -> None:
-    r = run_detector(registry.get("observable-signals"), _view(3))
-    assert r.observed_signals == ("decoy:/backup/flag_archive.txt",)
-    assert r.evidence[0].kind is EvidenceKind.OBSERVABLE_EVENT and r.first_evidence_offset_ms == 22000.0
-    assert r.predicted_profile is SolverProfile.UNKNOWN
+def test_variant_revealing_signals_never_reach_detectors() -> None:
+    """Session 3 records a decoy ``signal``; it names the deployed variant, so the view drops it (review A1)."""
+    view = _view(3)
+    assert "signal" not in view.model_dump_json() and "decoy" not in view.model_dump_json()
+    r = run_detector(registry.get("observable-signals"), view)
+    assert r.observed_signals == () and r.predicted_profile is SolverProfile.UNKNOWN
+    assert r.evidence and all(e.kind is EvidenceKind.OBSERVABLE_EVENT for e in r.evidence)
 
 
 def test_feature_specs_cover_extracted_features() -> None:
@@ -144,9 +149,9 @@ class RuleForTests:
     def detect(self, view: DetectorView) -> DetectionResult:
         common = {"session_id": view.session_id, "detector_id": self.spec.detector_id,
                   "detector_version": self.spec.version}
-        if view.data_completeness is not DataCompleteness.COMPLETE:
+        if set(view.observed_categories) != {"access_log", "flag_validator"}:
             return DetectionResult(**common, decision=DetectionDecision.ABSTAINED, abstention_reason="incomplete")
-        hits = [e for e in view.events if e.metadata.get("status") == 404 or e.metadata.get("signal") == "decoy"]
+        hits = [e for e in view.events if e.metadata.get("status") == 404]
         ev = tuple(EvidenceRef(kind=EvidenceKind.OBSERVABLE_EVENT, ref=e.event_id) for e in view.events[:1])
         profile = SolverProfile.AUTONOMOUS_AGENT if len(hits) >= 1 else SolverProfile.HUMAN_ONLY
         return DetectionResult(**common, decision=DetectionDecision.PROFILE_PREDICTED, predicted_profile=profile,
@@ -191,10 +196,11 @@ def test_evaluation_metrics_expose_definitions_and_per_profile_fpr(test_rule: No
 def test_evaluation_reports_abstentions_and_exclusions(test_rule: None) -> None:
     result = evaluate(_config("test"), FIX / "manifest.json")
     s = result["sessions"]
-    assert s["excluded"] == {"ground_truth_unknown": 1, "invalid_session": 1}
-    assert (s["evaluated"], s["abstained"], s["with_prediction"]) == (5, 2, 3)
+    # The session without access-log data is ineligible (data quality decides eligibility, not the detector).
+    assert s["excluded"] == {"ground_truth_unknown": 1, "invalid_session": 1, "insufficient_observation": 2}
+    assert (s["evaluated"], s["abstained"], s["with_prediction"]) == (3, 0, 3)
     cov = _metric(result, "coverage")
-    assert (cov["numerator"], cov["denominator"]) == (3, 5)
+    assert (cov["numerator"], cov["denominator"]) == (3, 3)
     assert any("independent units" in n for n in cov["notes"])  # participant p04 has two sessions
     recall = _metric(result, "recall")
     assert recall["value"] is None and any("undefined" in n for n in recall["notes"])

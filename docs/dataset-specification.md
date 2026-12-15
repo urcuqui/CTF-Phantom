@@ -25,6 +25,7 @@ Directory guide: [`datasets/README.md`](../datasets/README.md).
 |---|---|
 | `dataset_id`, `dataset_version` | identity (semantic version) |
 | `data_kind` | `synthetic_fixture`, `empirical` or `historical` |
+| `evidence_category` | `synthetic_fixture`, `scripted_automation`, `exploratory_agent`, `qualified_agent`, `human_participant`, `ai_assisted_human` or `mixed` ([cohort definitions](research/cohort-definitions.md)). Validation checks it against data kind and research records; exploratory and qualified agent records never share a single-cohort manifest |
 | `evidence_label` | must be "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE" for synthetic data, and may not be used otherwise |
 | `taxonomy_version`, `collection_protocol` | which taxonomy and which protocol produced the data |
 | `challenge_versions` | challenge ids, hashes, variants |

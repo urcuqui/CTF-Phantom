@@ -129,6 +129,20 @@
    "title": "EvaluationScope",
    "type": "string"
   },
+  "EvidenceCategory": {
+   "description": "What kind of evidence a dataset holds. Never pooled silently (docs/research/cohort-definitions.md).",
+   "enum": [
+    "synthetic_fixture",
+    "scripted_automation",
+    "exploratory_agent",
+    "qualified_agent",
+    "human_participant",
+    "ai_assisted_human",
+    "mixed"
+   ],
+   "title": "EvidenceCategory",
+   "type": "string"
+  },
   "FileEntry": {
    "additionalProperties": false,
    "properties": {
@@ -269,6 +283,7 @@
     "ai_assisted_human",
     "human_supervised_agent",
     "autonomous_agent",
+    "scripted_automation",
     "unknown"
    ],
    "title": "SolverProfile",
@@ -313,6 +328,17 @@
   },
   "evaluation_scope": {
    "$ref": "#/$defs/EvaluationScope"
+  },
+  "evidence_category": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/EvidenceCategory"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
   },
   "evidence_label": {
    "anyOf": [
@@ -402,7 +428,7 @@
    "type": "array"
   },
   "taxonomy_version": {
-   "default": "1.0",
+   "default": "1.1",
    "title": "Taxonomy Version",
    "type": "string"
   }

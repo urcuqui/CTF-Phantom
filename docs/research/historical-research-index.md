@@ -12,7 +12,7 @@ describes. Their results are cited as recorded, with their original limitations.
 |---|---|---|
 | [research-proposal.md](../research-proposal.md) | Version 1 proposal: susceptibility of agents to untrusted challenge content (RQ1–RQ5, H1–H3) | historical record; superseded as statement of intent by v2 |
 | [research-program.md](research-program.md) | Two tracks (A: agents solving, B: detection and containment), capability inventory, Phase 6–9 roadmap | current for phase definitions; extended by [roadmap.md](../roadmap.md) |
-| [threat-model.md](../threat-model.md) | System under test, actors, safety controls, ground-truth integrity | current; §9 added for the integrity layer |
+| [threat-model.md](../threat-model.md) | System under test, actors, safety controls, ground-truth integrity | current; §10 added for the integrity layer (§9 is reserved for the Research Studio section on feat/research-studio) |
 
 ## Native harness and Phantom-001
 
@@ -64,3 +64,23 @@ not CTF completion.
 | Phase 7a schema 0.2 leakage findings (dates and orderings leak cell identity) | `DetectorView` drops absolute time and experiment metadata |
 | Phase 6: no qualified agent | the autonomous cohort of any detection study is blocked |
 | AgentDojo: harness-dependence of outcomes | execution integrity stays a supporting concern; no pooling |
+| Phase 7a v2 scripted-control streams | converted unchanged into `phase7a-scripted-controls` (taxonomy 1.1 `scripted_automation`; controlled automation evidence) ([dataset](phase7a-scripted-control-dataset.md)) |
+
+## Stage I2 documents (2026-12-10)
+
+| Document | Content |
+|---|---|
+| [integrity-i2-controlled-observation.md](integrity-i2-controlled-observation.md) | observation-only collector, export and verification |
+| [integrity-i1-scientific-review.md](integrity-i1-scientific-review.md) | leakage, dependence, calibration and timing review of I1, with fixes |
+| [phase7a-scripted-control-dataset.md](phase7a-scripted-control-dataset.md) | conversion of the Phase 7a controls |
+| [agent-qualification-status.md](agent-qualification-status.md) | agent qualification facts, hardware, cohort requirements |
+| [branch-integration-report.md](branch-integration-report.md) | ancestry, conflicts and recommended merge order |
+
+## Stage I2 instrumentation parity (2026-12-15)
+
+| Document | Content |
+|---|---|
+| [research-alignment-review-2026-12-15.md](research-alignment-review-2026-12-15.md) | review that found the cross-path leakage (L1–L13) |
+| [integrity-i2-instrumentation-parity.md](integrity-i2-instrumentation-parity.md) | root cause, collector 2.0, timing spec, completeness, feature contract, equivalence tests, before/after |
+| [cohort-definitions.md](cohort-definitions.md) | evidence categories; qualified versus exploratory agents; prohibited claims |
+| [exploratory-agent-observation-protocol.md](exploratory-agent-observation-protocol.md) | draft 0.1 protocol and the smallest comparison plan |

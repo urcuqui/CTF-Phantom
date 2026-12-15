@@ -1,13 +1,17 @@
-"""``ctf-phantom session | dataset | detection`` commands (stage I1).
+"""``ctf-phantom session | dataset | detection`` commands (stages I1 and I2).
 
-Every command reads and validates files only. None runs a challenge, calls a model provider,
-contacts a network, or writes into the artifacts it reads. ``detection evaluate`` refuses to run
+No command runs a challenge, calls a model provider, contacts a network, or writes into the
+artifacts it reads. ``session export`` (I2) reads finished traces and writes new artifacts into
+an empty output directory only. ``detection evaluate`` refuses to run
 without complete, supported ground truth and never fabricates a result.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -17,17 +21,35 @@ from rich.console import Console
 from rich.table import Table
 
 from ctf_phantom.integrity import SYNTHETIC_LABEL
-from ctf_phantom.integrity.datasets import inspect_summary, validate_manifest
+from ctf_phantom.integrity.collection import (
+    CollectionRefused,
+    TimingMode,
+    collect_from_trace,
+    verify_session,
+)
+from ctf_phantom.integrity.datasets import (
+    Cohort,
+    DataKind,
+    EvidenceCategory,
+    GroupingKey,
+    inspect_summary,
+    validate_manifest,
+)
 from ctf_phantom.integrity.detection import registry
 from ctf_phantom.integrity.detection.evaluation import GroundTruthError, evaluate, load_config
+from ctf_phantom.integrity.diagnostics import diagnose
+from ctf_phantom.integrity.export import CohortItem, ExportError, prepare_output, write_dataset, write_key
+from ctf_phantom.integrity.groundtruth import AgentCohort, ResearchRecordFile
 from ctf_phantom.integrity.safe_io import UnsafeArtifactError
-from ctf_phantom.integrity.sessions import load_session
+from ctf_phantom.integrity.sessions import SessionArtifact, load_session
+from ctf_phantom.integrity.taxonomy import SolverProfile
 
 EXIT_INVALID_ARTIFACT = 9   # an integrity artifact (session, manifest, config) failed validation
 EXIT_GROUND_TRUTH = 10      # evaluation refused: ground truth missing or unsupported
 
 console = Console()
-session_app = typer.Typer(no_args_is_help=True, help="Validate platform-observable session artifacts.")
+session_app = typer.Typer(no_args_is_help=True,
+                          help="Export, validate and verify platform-observable session artifacts.")
 dataset_app = typer.Typer(no_args_is_help=True, help="Validate and inspect dataset manifests.")
 detection_app = typer.Typer(no_args_is_help=True, help="List detectors and evaluate them against ground truth.")
 
@@ -63,6 +85,199 @@ def session_validate(
                   f"{session.completion_status.value}, data {session.data_completeness.value}")
     if session.synthetic:
         console.print(f"[yellow]{SYNTHETIC_LABEL}[/]")
+
+
+def _traces(source: Path) -> list[Path]:
+    if source.is_file():
+        return [source]
+    if (source / "trace.jsonl").is_file():
+        return [source / "trace.jsonl"]
+    return sorted(p for p in source.glob("*/trace.jsonl") if not p.is_symlink())
+
+
+def _key(key_file: Path | None) -> tuple[bytes, bool]:
+    if key_file is None:
+        return secrets.token_bytes(32), True
+    key = bytes.fromhex(key_file.read_text().strip())
+    if len(key) < 16:
+        raise typer.BadParameter("the key file must hold at least 16 bytes of hex")
+    return key, False
+
+
+@session_app.command("export")
+def session_export(
+    source: Annotated[Path, typer.Argument(exists=True, help="A trace.jsonl, a run directory or an experiment "
+                                                             "directory of run directories.")],
+    out: Annotated[Path, typer.Option("--out", help="New or empty output directory.")],
+    timing: Annotated[TimingMode, typer.Option("--timing", help="relative, coarse or order_only.")
+                      ] = TimingMode.RELATIVE,
+    resolution_ms: Annotated[int, typer.Option("--resolution-ms", help="Bucket size for --timing coarse.")] = 1000,
+    key_file: Annotated[Path | None, typer.Option("--key-file", exists=True, dir_okay=False,
+                                                  help="Hex pseudonymisation key (default: a new random key).")
+                        ] = None,
+    allow_intervention: Annotated[bool, typer.Option(
+        "--allow-intervention", help="Also export deception/prompt-injection runs, marked controlled_intervention."
+    )] = False,
+    agent_cohort: Annotated[AgentCohort | None, typer.Option(
+        "--agent-cohort", help="Required for agent traces: qualified or exploratory. Never inferred from outcome."
+    )] = None,
+    qualification_ref: Annotated[str | None, typer.Option(
+        "--qualification-ref", help="Phase 6 decision reference (required with --agent-cohort qualified).")] = None,
+    dataset_id: Annotated[str | None, typer.Option(
+        "--dataset-id", help="Also write a validated dataset manifest with this id.")] = None,
+) -> None:
+    """Export observation-only session artifacts from finished runner traces (Phantom-001).
+
+    Writes ``sessions/<session_id>.json`` (platform-observable) and ``oracle/research-records.json``
+    plus ``oracle/session-key.hex`` (research-only; directory 0700, files 0600). Scripted-provider
+    runs are labelled scripted automation; agent runs need ``--agent-cohort``. Traces are read,
+    never modified."""
+    from ctf_phantom.challenges import load_challenge
+
+    traces = _traces(source)
+    if not traces:
+        console.print("[bold red]no trace.jsonl found[/]")
+        raise typer.Exit(EXIT_INVALID_ARTIFACT)
+    try:
+        prepare_output(out)
+    except ExportError as exc:
+        console.print(f"[bold red]{exc}[/]", highlight=False)
+        raise typer.Exit(EXIT_INVALID_ARTIFACT) from None
+    key, generated = _key(key_file)
+    challenge = load_challenge("phantom_001")
+    exported, refused, items = [], [], []
+    for trace in traces:
+        try:
+            collected, record = collect_from_trace(trace, challenge=challenge, session_key=key, timing=timing,
+                                                   resolution_ms=resolution_ms,
+                                                   allow_intervention=allow_intervention,
+                                                   trace_ref=f"{trace.parent.name}/trace.jsonl",
+                                                   agent_cohort=agent_cohort, qualification_ref=qualification_ref)
+        except (CollectionRefused, UnsafeArtifactError, ValidationError, ValueError) as exc:
+            refused.append({"trace": trace.parent.name, "reason": str(exc)})
+            continue
+        session = collected.session
+        unit = "cfg-" + hmac.new(key, f"config:{record.experiment_config_ref}:{record.agent_model}".encode(),
+                                 hashlib.sha256).hexdigest()[:10]
+        items.append(CohortItem(session=session, record=record, groups={GroupingKey.AGENT_CONFIGURATION: unit}))
+        exported.append({"session_id": session.session_id, "events": len(session.events),
+                         "completion_status": session.completion_status.value,
+                         "data_completeness": session.data_completeness.value,
+                         "coverage": {k.value: v.value for k, v in (session.coverage or {}).items()}})
+    if items:
+        if dataset_id:
+            _export_manifest(out, items, dataset_id, challenge)
+        else:
+            from ctf_phantom.integrity.export import _write
+
+            for item in sorted(items, key=lambda i: i.session.session_id):
+                _write(out / "sessions" / f"{item.session.session_id}.json", item.session.model_dump_json(indent=2)
+                       + "\n")
+            _write(out / "oracle" / "research-records.json", ResearchRecordFile(records=tuple(
+                i.record for i in sorted(items, key=lambda i: i.session.session_id))).model_dump_json(
+                indent=2, exclude_none=True) + "\n", mode=0o600)
+        if generated:
+            write_key(out, key)
+    console.print_json(json.dumps({"exported": exported, "refused": refused, "timing": timing.value,
+                                   "sessions_dir": str(out / "sessions"), "oracle_dir": str(out / "oracle")}))
+    if not exported:
+        raise typer.Exit(EXIT_INVALID_ARTIFACT)
+
+
+def _export_manifest(out: Path, items: list[CohortItem], dataset_id: str, challenge: Any) -> None:
+    profiles = {i.record.ground_truth.profile for i in items}
+    cohorts = {i.record.agent_cohort for i in items}
+    if profiles == {SolverProfile.SCRIPTED_AUTOMATION}:
+        category, label = EvidenceCategory.SCRIPTED_AUTOMATION, "CONTROLLED AUTOMATION EVIDENCE — SCRIPTED PROVIDER"
+    elif cohorts == {AgentCohort.EXPLORATORY}:
+        category, label = (EvidenceCategory.EXPLORATORY_AGENT, "EXPLORATORY AGENT OBSERVATION — UNQUALIFIED AGENTS; "
+                                                               "NOT CONFIRMATORY EVIDENCE")
+    elif cohorts == {AgentCohort.QUALIFIED}:
+        category, label = EvidenceCategory.QUALIFIED_AGENT, "QUALIFIED AGENT OBSERVATION"
+    else:
+        category, label = EvidenceCategory.MIXED, "MIXED COHORTS — COMPARE, NEVER POOL"
+    sources = sorted({i.record.ground_truth.source for i in items}, key=lambda x: x.value)
+    write_dataset(
+        out, items, dataset_id=dataset_id, dataset_version="1.0.0", data_kind=DataKind.EMPIRICAL,
+        evidence_category=category, evidence_label=label,
+        cohorts=tuple(Cohort(cohort_id=f"{p.value}".replace("_", "-"), profile=p, description="exported runner traces")
+                      for p in sorted(profiles, key=lambda x: x.value)),
+        label_sources=sources, collection_protocol="docs/research/integrity-i2-instrumentation-parity.md",
+        challenge=challenge, grouping_keys=(GroupingKey.AGENT_CONFIGURATION,),
+        missing_data_rules=("Coverage is recorded per observation category; a count over a category that was not "
+                            "captured in full is unknown, never zero.",),
+        known_limitations=(label, "Sessions of one configuration are dependent; the configuration is the unit."),
+        publication_restrictions="Internal research artifact; not evidence of detection performance.")
+
+
+@session_app.command("verify")
+def session_verify(
+    artifact: Annotated[Path, _FILE],
+    trace: Annotated[Path, typer.Option("--trace", exists=True, dir_okay=False, help="The source trace.jsonl.")],
+    key_file: Annotated[Path, typer.Option("--key-file", exists=True, dir_okay=False,
+                                           help="The hex key used at export.")],
+) -> None:
+    """Verify a session artifact against its source trace: provenance hashes and exact re-collection."""
+    from ctf_phantom.challenges import load_challenge
+
+    try:
+        session = load_session(artifact)
+        key, _ = _key(key_file)
+        problems = verify_session(session, trace, challenge=load_challenge("phantom_001"), session_key=key)
+    except (ValidationError, UnsafeArtifactError, CollectionRefused, ValueError) as exc:
+        problems = [str(exc)]
+    if problems:
+        for p in problems:
+            console.print(f"[bold red]not verified[/]: {p}", highlight=False)
+        raise typer.Exit(EXIT_INVALID_ARTIFACT)
+    console.print(f"[green]verified[/] {session.session_id}: provenance hashes match and re-collection reproduces "
+                  "the artifact")
+
+
+@dataset_app.command("diagnose")
+def dataset_diagnose(
+    manifests: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, readable=True,
+                                                     help="One or more dataset manifests, compared together.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output.")] = False,
+) -> None:
+    """Observation diagnostics: coverage, timing, capture errors, feature availability, comparability.
+
+    Uses research records only to group sessions by cohort; differences are data-quality findings,
+    never evidence about a solver. Exit 9 if a manifest is invalid."""
+    sessions: dict[str, SessionArtifact] = {}
+    records: dict[str, Any] = {}
+    units: dict[str, str] = {}
+    for manifest in manifests:
+        report = validate_manifest(manifest)
+        if not report.valid or report.manifest is None:
+            console.print(f"[bold red]{manifest}: invalid[/] " + "; ".join(report.errors[:3]), highlight=False)
+            raise typer.Exit(EXIT_INVALID_ARTIFACT)
+        primary = report.manifest.grouping_keys[0]
+        for entry in report.manifest.sessions:
+            if primary in entry.groups:
+                units[entry.session_id] = f"{report.manifest.dataset_id}:{entry.groups[primary]}"
+        sessions.update(report.sessions)
+        records.update(report.records)
+    data = diagnose(sessions, records, units)
+    if as_json:
+        _emit(data, True)
+        return
+    table = Table(title="Observation diagnostics (data quality, not evidence about solvers)")
+    for col in ("cohort", "sessions", "units", "coverage", "completeness", "capture errors"):
+        table.add_column(col)
+    for name, c in data["cohorts"].items():
+        cov = "; ".join(f"{k}: {', '.join(f'{s} {n}' for s, n in v.items())}" for k, v in c["coverage"].items())
+        table.add_row(name, str(c["sessions"]), str(c["independent_units"]), cov,
+                      ", ".join(f"{k} {v}" for k, v in c["data_completeness"].items()),
+                      ", ".join(f"{k} {v}" for k, v in c["capture_errors"].items()) or "none")
+    console.print(table)
+    verdict = data["comparability"]
+    colour = {"comparable": "green", "not_comparable": "bold red"}.get(verdict["status"], "yellow")
+    console.print(f"comparability: [{colour}]{verdict['status']}[/]")
+    for b in verdict["blocking"]:
+        console.print(f"  [red]blocking[/] {b}", highlight=False)
+    for lim in verdict["limitations"]:
+        console.print(f"  [yellow]limitation[/] {lim}", highlight=False)
 
 
 @dataset_app.command("validate")

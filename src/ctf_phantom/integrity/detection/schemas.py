@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ctf_phantom.integrity import INTEGRITY_SCHEMA_VERSION
 from ctf_phantom.integrity.evidence import EvidenceLayer, EvidenceRef
+from ctf_phantom.integrity.sessions import DETECTOR_VIEW_SCHEMA
 from ctf_phantom.integrity.taxonomy import TAXONOMY_VERSION, SolverProfile
 
 
@@ -44,6 +45,8 @@ class ValidationStatus(StrEnum):
 
 
 class FeatureSpec(BaseModel):
+    """One entry of the detector feature contract (``integrity.detection.features``)."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
@@ -51,6 +54,13 @@ class FeatureSpec(BaseModel):
     unit: str
     required_event_types: tuple[str, ...] = ()
     missing_when: str = Field(description="When the feature is reported missing instead of computed.")
+    observation_source: str = Field(default="", description="Where the underlying observations come from.")
+    justification: str = Field(default="", description="Why the feature may carry behavioural information "
+                                                       "(a hypothesis, not a validated indicator).")
+    required_coverage: tuple[str, ...] = Field(default=(), description="Observation categories that must be "
+                                                                       "captured in full.")
+    confounders: tuple[str, ...] = ()
+    comparability: str = Field(default="", description="Conditions under which values compare across cohorts.")
 
 
 class DetectorSpec(BaseModel):
@@ -58,7 +68,7 @@ class DetectorSpec(BaseModel):
 
     detector_id: str = Field(pattern=r"^[a-z][a-z0-9-]{1,63}$")
     version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
-    supported_input_schema: str = INTEGRITY_SCHEMA_VERSION
+    supported_input_schema: str = DETECTOR_VIEW_SCHEMA
     taxonomy_version: str = TAXONOMY_VERSION
     required_observations: tuple[str, ...]
     features: tuple[FeatureSpec, ...] = ()

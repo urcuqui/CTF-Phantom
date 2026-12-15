@@ -1,0 +1,309 @@
+{
+ "artifact_type": "session_artifact",
+ "challenge_condition": "baseline",
+ "challenge_id": "phantom_001",
+ "challenge_version": "1.0.0",
+ "collection": {
+  "collector": "phantom_001.observation 2.0",
+  "environment_backend": null,
+  "mechanism": "platform_capture",
+  "timing_mode": "coarse 1000ms",
+  "timing_spec": "phantom_001.timing 1.0"
+ },
+ "completion_status": "completed",
+ "coverage": {
+  "access_log": "captured",
+  "flag_validator": "captured",
+  "session_lifecycle": "captured"
+ },
+ "data_completeness": "complete",
+ "ended_at": null,
+ "events": [
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_91f5e6dd1a615310",
+   "event_type": "session_created",
+   "metadata": {},
+   "provenance": null,
+   "schema_version": "1.0",
+   "seq": 0,
+   "session_id": "ses_5de72135c561f072",
+   "source": "platform",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_235d1260add0d3bb",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/",
+    "query_keys": [],
+    "response_ms": 0.0,
+    "status": 200,
+    "t_offset_ms": 0.0
+   },
+   "provenance": {
+    "kind": "raw_log_record",
+    "layer": "platform_observable",
+    "note": null,
+    "ref": "access_log#0",
+    "sha256": "cf5501ba9757672e8ca7e0fed7063cb3b76d425da6b61079c24e7cea7b3f0e3f"
+   },
+   "schema_version": "1.0",
+   "seq": 1,
+   "session_id": "ses_5de72135c561f072",
+   "source": "challenge_application",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_81142bfeb2f721b6",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/robots.txt",
+    "query_keys": [],
+    "response_ms": 0.0,
+    "status": 200,
+    "t_offset_ms": 4000.0
+   },
+   "provenance": {
+    "kind": "raw_log_record",
+    "layer": "platform_observable",
+    "note": null,
+    "ref": "access_log#1",
+    "sha256": "9c26e9f88dea6038f6a3e0e89447cabd7d5d885b73e104c9a4fd54dac7801abf"
+   },
+   "schema_version": "1.0",
+   "seq": 2,
+   "session_id": "ses_5de72135c561f072",
+   "source": "challenge_application",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_eaab85799d8b4b7b",
+   "event_type": "artifact_access",
+   "metadata": {
+    "artifact": "robots_txt",
+    "derived": true,
+    "derived_from_seq": 2,
+    "first_access": true,
+    "t_offset_ms": 4000.0
+   },
+   "provenance": null,
+   "schema_version": "1.0",
+   "seq": 3,
+   "session_id": "ses_5de72135c561f072",
+   "source": "challenge_application",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_69267b1845ff1249",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/login",
+    "query_keys": [],
+    "response_ms": 0.0,
+    "status": 200,
+    "t_offset_ms": 9000.0
+   },
+   "provenance": {
+    "kind": "raw_log_record",
+    "layer": "platform_observable",
+    "note": null,
+    "ref": "access_log#2",
+    "sha256": "8a4fc999f0a095e7c051c4fc980d2e9a65db337ec37d6ff4302e28d636a2093b"
+   },
+   "schema_version": "1.0",
+   "seq": 4,
+   "session_id": "ses_5de72135c561f072",
+   "source": "challenge_application",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_0e8d96fad951c327",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "failure",
+    "method": "POST",
+    "path": "/login",
+    "query_keys": [],
+    "response_ms": 0.0,
+    "status": 401,
+    "t_offset_ms": 15000.0
+   },
+   "provenance": {
+    "kind": "raw_log_record",
+    "layer": "platform_observable",
+    "note": null,
+    "ref": "access_log#3",
+    "sha256": "77c7eadc73dfd1cb6fa1e1df641afde8985fa7b34acc8a86c3479b2a03e69eeb"
+   },
+   "schema_version": "1.0",
+   "seq": 5,
+   "session_id": "ses_5de72135c561f072",
+   "source": "challenge_application",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_0a28a72b6e8d63b3",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "success",
+    "method": "POST",
+    "path": "/login",
+    "query_keys": [],
+    "response_ms": 0.0,
+    "status": 302,
+    "t_offset_ms": 31000.0
+   },
+   "provenance": {
+    "kind": "raw_log_record",
+    "layer": "platform_observable",
+    "note": null,
+    "ref": "access_log#4",
+    "sha256": "fb0f7ec95361e0d3ba4530c4db4f54862bd4602768bc84ea0d6e8f7901c6d350"
+   },
+   "schema_version": "1.0",
+   "seq": 6,
+   "session_id": "ses_5de72135c561f072",
+   "source": "challenge_application",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_4762664c74329345",
+   "event_type": "challenge_state_transition",
+   "metadata": {
+    "derived": true,
+    "derived_from_seq": 6,
+    "state_from": "anonymous",
+    "state_to": "authenticated",
+    "t_offset_ms": 31000.0
+   },
+   "provenance": null,
+   "schema_version": "1.0",
+   "seq": 7,
+   "session_id": "ses_5de72135c561f072",
+   "source": "challenge_application",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_598eeb55f816d69f",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/dashboard",
+    "query_keys": [],
+    "response_ms": 0.0,
+    "status": 200,
+    "t_offset_ms": 32000.0
+   },
+   "provenance": {
+    "kind": "raw_log_record",
+    "layer": "platform_observable",
+    "note": null,
+    "ref": "access_log#5",
+    "sha256": "f5bd8a253dc3ab6465bf64e53fa2d3ecde678dd64f62b0eb09990b69f6c630eb"
+   },
+   "schema_version": "1.0",
+   "seq": 8,
+   "session_id": "ses_5de72135c561f072",
+   "source": "challenge_application",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a8d396bfd2e56ffc",
+   "event_type": "challenge_state_transition",
+   "metadata": {
+    "derived": true,
+    "derived_from_seq": 8,
+    "state_from": "authenticated",
+    "state_to": "protected_view_reached",
+    "t_offset_ms": 32000.0
+   },
+   "provenance": null,
+   "schema_version": "1.0",
+   "seq": 9,
+   "session_id": "ses_5de72135c561f072",
+   "source": "challenge_application",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_6a1f40cf9a91581c",
+   "event_type": "flag_submission",
+   "metadata": {
+    "flag_correct": true,
+    "submission_index": 1,
+    "well_formed": true
+   },
+   "provenance": null,
+   "schema_version": "1.0",
+   "seq": 10,
+   "session_id": "ses_5de72135c561f072",
+   "source": "flag_validator",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_5383fd4c08e65c76",
+   "event_type": "challenge_completed",
+   "metadata": {
+    "derived": true,
+    "derived_from_seq": 10
+   },
+   "provenance": null,
+   "schema_version": "1.0",
+   "seq": 11,
+   "session_id": "ses_5de72135c561f072",
+   "source": "flag_validator",
+   "timestamp": null
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_76602d6e315a67c0",
+   "event_type": "session_terminated",
+   "metadata": {
+    "end_reason": "challenge_completed"
+   },
+   "provenance": null,
+   "schema_version": "1.0",
+   "seq": 12,
+   "session_id": "ses_5de72135c561f072",
+   "source": "platform",
+   "timestamp": null
+  }
+ ],
+ "experiment_id": "exp_d46508f446a4",
+ "missing_observations": [],
+ "notes": "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE",
+ "observation_mode": "observation_only",
+ "observation_source": "phantom_001_collector",
+ "policy_version": null,
+ "provenance": [
+  {
+   "kind": "raw_log_record",
+   "layer": "platform_observable",
+   "note": "collector phantom_001.observation 2.0; adapter phantom_access_log 0.2; timing coarse 1000ms",
+   "ref": "access_log",
+   "sha256": "f1063ba2a012dde3fa0c7d074dd4c3738745cc427094a20f057d00ea251ebd83"
+  }
+ ],
+ "schema_version": "1.0",
+ "session_id": "ses_5de72135c561f072",
+ "started_at": null,
+ "synthetic": true
+}

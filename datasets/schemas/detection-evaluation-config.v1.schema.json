@@ -1,5 +1,14 @@
 {
  "$defs": {
+  "AgentCohort": {
+   "description": "Two autonomous-agent populations (docs/research/exploratory-agent-observation-protocol.md).\n\nAutonomy comes from the controlled assignment in both. The cohort says only whether the agent\nconfiguration met the Phase 6 qualification gates; it is never inferred from a session's outcome\nor from a detector. The two are never pooled in a primary analysis without a separate protocol.",
+   "enum": [
+    "qualified",
+    "exploratory"
+   ],
+   "title": "AgentCohort",
+   "type": "string"
+  },
   "GroupingKey": {
    "enum": [
     "participant",
@@ -39,6 +48,7 @@
     "ai_assisted_human",
     "human_supervised_agent",
     "autonomous_agent",
+    "scripted_automation",
     "unknown"
    ],
    "title": "SolverProfile",
@@ -58,6 +68,16 @@
     "$ref": "#/$defs/LabelSource"
    },
    "title": "Accepted Label Sources",
+   "type": "array"
+  },
+  "agent_cohorts": {
+   "default": [
+    "qualified"
+   ],
+   "items": {
+    "$ref": "#/$defs/AgentCohort"
+   },
+   "title": "Agent Cohorts",
    "type": "array"
   },
   "config_type": {
@@ -81,6 +101,19 @@
   },
   "partition": {
    "$ref": "#/$defs/Partition"
+  },
+  "pooling_protocol_ref": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "Required to evaluate qualified and exploratory agents together.",
+   "title": "Pooling Protocol Ref"
   },
   "schema_version": {
    "default": "1.0",
