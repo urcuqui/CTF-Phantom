@@ -16,7 +16,7 @@ import pytest
 from ctf_phantom import runner as runner_mod
 from ctf_phantom.config import ExperimentConfig, PinsConfig
 from ctf_phantom.environments import docker_available
-from ctf_phantom.environments.docker import DockerComposeEnvironment, prepare_images
+from ctf_phantom.environments.docker import DockerComposeEnvironment, compose_project_prefix, prepare_images
 from ctf_phantom.evaluation import check_acceptance
 from ctf_phantom.images import normalize_image_id
 from ctf_phantom.runner import current_pins, execute_experiment, preflight
@@ -31,9 +31,11 @@ def _docker(*args: str) -> str:
 
 
 def _phantom_resources() -> tuple[list[str], list[str]]:
+    """Compose projects and networks of THIS test execution only (scoped prefix, see conftest)."""
+    prefix = compose_project_prefix("phantom_001")
     containers = [c for c in _docker("ps", "-a", "--format", '{{.Label "com.docker.compose.project"}}').split()
-                  if c.startswith("phantom_")]
-    networks = [n for n in _docker("network", "ls", "--format", "{{.Name}}").split() if n.startswith("phantom_")]
+                  if c.startswith(prefix)]
+    networks = [n for n in _docker("network", "ls", "--format", "{{.Name}}").split() if n.startswith(prefix)]
     return containers, networks
 
 

@@ -48,8 +48,9 @@ and never committed. Each manifest declares its `evidence_category`:
 | Dataset | Category | Generator |
 |---|---|---|
 | `phase7a-scripted-controls-v1` / `-v1.1` | `scripted_automation` (access log only; historical, not comparable with runner-path cohorts) | `python -m ctf_phantom.integrity.convert_phase7a` ([doc](../docs/research/phase7a-scripted-control-dataset.md)) |
-| `scripted-controls-runner-v1` | `scripted_automation` (runner path, collector 2.0) | `python -m ctf_phantom.scripted_cohort` |
-| `phase6-qwen3-8b-exploratory-v1` | `exploratory_agent` (not Phase 6 qualified) | `ctf-phantom session export --agent-cohort exploratory --dataset-id …` |
+| `scripted-controls-runner-v1` | `scripted_automation` (runner path, collector 2.0, local backend) | `python -m ctf_phantom.scripted_cohort` |
+| `scripted-controls-docker-v1` | `scripted_automation` (runner path, Docker on the Phase 6 reference images, verified by content ID) | `python -m ctf_phantom.scripted_cohort --backend docker --match-images <experiment.json>` |
+| `phase6-qwen3-8b-exploratory-v1` / `-v2` | `exploratory_agent` (not Phase 6 qualified); v2 adds image and clock provenance | `ctf-phantom session export --agent-cohort exploratory --dataset-id …` |
 
 Check comparability before comparing any of them: `ctf-phantom dataset diagnose <manifests>`
 ([instrumentation parity](../docs/research/integrity-i2-instrumentation-parity.md)).

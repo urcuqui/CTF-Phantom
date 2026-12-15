@@ -214,7 +214,7 @@ def evaluate(config: EvaluationConfig, manifest_path: Path) -> dict[str, Any]:
     for sid, _ in eligible:
         by_profile.setdefault(cohort_key(report.records[sid]), []).append(report.sessions[sid])
     instrumentation = comparability(by_profile)
-    if instrumentation["status"] == "not_comparable" and m.data_kind is not DataKind.SYNTHETIC_FIXTURE:
+    if instrumentation["verdict"] == "not_suitable" and m.data_kind is not DataKind.SYNTHETIC_FIXTURE:
         raise InstrumentationMismatchError("cohorts were observed through different instrumentation: "
                                            + "; ".join(instrumentation["blocking"]))
     population: list[tuple[str, SolverProfile, DetectionResult]] = [

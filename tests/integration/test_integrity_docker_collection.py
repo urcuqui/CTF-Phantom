@@ -59,3 +59,44 @@ def test_docker_collection_matches_local_and_leaves_challenge_unchanged() -> Non
     view = detector_view(s).model_dump_json()
     assert "docker" not in view and "C4" not in view and "PHANTOM{" not in s.model_dump_json()
     assert sha256_tree(CHALLENGE.root, exclude_dirs={"variants"}) == before == CHALLENGE.challenge_hash
+
+
+def test_docker_scripted_cohort_runs_on_matched_images_and_compares_with_docker_agents(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Scripted controls on Docker reuse the reference experiment's images by content ID, record them,
+    and are experimentally matched (on recorded conditions) with agent sessions on the same images."""
+    import json
+
+    from ctf_phantom.environments.docker import image_inspect
+    from ctf_phantom.images import content_id
+    from ctf_phantom.integrity.datasets import validate_manifest
+    from ctf_phantom.integrity.diagnostics import comparability
+    from ctf_phantom.scripted_cohort import run_cohort
+
+    gateway = ("nginxinc/nginx-unprivileged:1.27-alpine"
+               "@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0")
+    if subprocess.run(["docker", "image", "inspect", gateway], capture_output=True, timeout=60).returncode != 0:
+        pytest.skip("gateway image not present; controls never pull")
+    images = {"challenge": content_id(image_inspect(IMAGE)), "gateway": content_id(image_inspect(gateway))}
+    reference = tmp_path / "experiment.json"   # stands in for the agent experiment's record
+    reference.write_text(json.dumps({
+        "config": {"environment": {"startup_timeout_s": 180.0},
+                   "agent": {"request_timeout_s": 10.0, "max_observation_chars": 6000}},
+        "environment_image_content": images, "challenge_hash": CHALLENGE.challenge_hash,
+        "variant_hashes": dict(CHALLENGE.variant_hashes)}))
+    summary = run_cohort(tmp_path / "ds", populations=("C4",), seeds=(0,), session_key=KEY,
+                         runs_dir=tmp_path / "runs", backend="docker", match_images=reference)
+    report = validate_manifest(tmp_path / "ds" / "manifest.json")
+    assert report.valid, report.errors
+    (session,) = report.sessions.values()
+    assert session.collection is not None and session.collection.environment_backend == "docker"
+    assert session.collection.environment_images == images
+    provenance = json.loads((tmp_path / "ds" / "provenance.json").read_text())
+    assert provenance["reference_experiment"]["image_content"] == images and summary["backend"] == "docker"
+    agent_like = session.model_copy(update={"session_id": "s-other"})
+    verdict = comparability({"scripted_automation": [session], "autonomous_agent/exploratory": [agent_like]})
+    assert verdict["dimensions"]["backend_equivalence"]["status"] == "match"
+    tampered = tmp_path / "tampered.json"
+    tampered.write_text(reference.read_text().replace(images["challenge"], "sha256:" + "0" * 64))
+    with pytest.raises(Exception, match="do not match"):
+        run_cohort(tmp_path / "ds2", populations=("C4",), seeds=(0,), session_key=KEY,
+                   runs_dir=tmp_path / "runs2", backend="docker", match_images=tampered)

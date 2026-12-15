@@ -26,6 +26,7 @@ cohorts by instrument rather than by behaviour (Phase 7a schema 0.2; research al
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -89,9 +90,28 @@ class CollectionProvenance(BaseModel):
     mechanism: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$",
                            description="e.g. runner_trace, platform_capture, phase7a_raw_log")
     environment_backend: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,31}$")
+    environment_images: dict[str, str] | None = Field(
+        default=None, description="{service: rebuild-stable image content ID} of the challenge environment, when the "
+                                  "backend records it (Docker). Used to check backend equivalence; research only.")
+    clock_discontinuity_s: float | None = Field(
+        default=None, ge=0, description="Seconds by which the collecting host's wall clock advanced beyond its "
+                                        "monotonic clock during the session (host sleep or clock step); None when "
+                                        "not measurable (no monotonic record). Research only.")
     collector: str = Field(max_length=64)
     timing_spec: str = Field(max_length=64)
     timing_mode: str = Field(max_length=32)
+
+    @field_validator("environment_images")
+    @classmethod
+    def _images(cls, value: dict[str, str] | None) -> dict[str, str] | None:
+        if value is None:
+            return None
+        if not value or len(value) > 16:
+            raise ValueError("environment_images must hold 1-16 services")
+        for service, content in value.items():
+            if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", service) or not re.fullmatch(r"sha256:[0-9a-f]{64}", content):
+                raise ValueError("environment_images maps service names to sha256 content IDs")
+        return dict(sorted(value.items()))
 
 
 class MissingObservation(StrEnum):

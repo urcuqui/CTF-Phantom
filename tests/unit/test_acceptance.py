@@ -36,7 +36,7 @@ def docker_like(monkeypatch: pytest.MonkeyPatch) -> None:
     _DockerLikeEnv.images = dict(IMAGES)
     monkeypatch.setattr(runner_mod, "build_environment", lambda b, c, *, startup_timeout_s, build=True:
                         _DockerLikeEnv(c, startup_timeout_s=startup_timeout_s))
-    monkeypatch.setattr(runner_mod, "prepare_backend", lambda b, c: (dict(IMAGES), {}))  # legacy: engine IDs only
+    monkeypatch.setattr(runner_mod, "prepare_backend", lambda b, c, **_: (dict(IMAGES), {}))  # legacy: engine IDs only
     monkeypatch.setattr(runner_mod, "git_state", lambda: {"commit": "abc", "dirty": False})
 
 

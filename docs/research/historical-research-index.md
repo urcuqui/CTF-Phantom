@@ -83,4 +83,11 @@ not CTF completion.
 | [research-alignment-review-2026-12-15.md](research-alignment-review-2026-12-15.md) | review that found the cross-path leakage (L1–L13) |
 | [integrity-i2-instrumentation-parity.md](integrity-i2-instrumentation-parity.md) | root cause, collector 2.0, timing spec, completeness, feature contract, equivalence tests, before/after |
 | [cohort-definitions.md](cohort-definitions.md) | evidence categories; qualified versus exploratory agents; prohibited claims |
-| [exploratory-agent-observation-protocol.md](exploratory-agent-observation-protocol.md) | draft 0.1 protocol and the smallest comparison plan |
+| [exploratory-agent-observation-protocol.md](exploratory-agent-observation-protocol.md) | draft protocol (0.2: eligibility layers, model inventory, experimental matrix) |
+
+## Stage I3a documents (2026-12-15)
+
+| Document | Content |
+|---|---|
+| [integrity-i3a-behavioural-characterization.md](integrity-i3a-behavioural-characterization.md) | Docker-matched scripted controls, comparability dimensions, feature review, timing sensitivity, host-sleep finding |
+| [human-baseline-prerequisites.md](human-baseline-prerequisites.md) | prerequisites and human-specific comparability risks for a future authorised cohort |

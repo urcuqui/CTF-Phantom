@@ -234,16 +234,8 @@ def session_verify(
                   "the artifact")
 
 
-@dataset_app.command("diagnose")
-def dataset_diagnose(
-    manifests: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, readable=True,
-                                                     help="One or more dataset manifests, compared together.")],
-    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output.")] = False,
-) -> None:
-    """Observation diagnostics: coverage, timing, capture errors, feature availability, comparability.
-
-    Uses research records only to group sessions by cohort; differences are data-quality findings,
-    never evidence about a solver. Exit 9 if a manifest is invalid."""
+def _load_cohorts(manifests: list[Path]) -> tuple[dict[str, SessionArtifact], dict[str, Any], dict[str, str]]:
+    """Sessions, research records and independent-unit ids from validated manifests (exit 9 if invalid)."""
     sessions: dict[str, SessionArtifact] = {}
     records: dict[str, Any] = {}
     units: dict[str, str] = {}
@@ -258,6 +250,51 @@ def dataset_diagnose(
                 units[entry.session_id] = f"{report.manifest.dataset_id}:{entry.groups[primary]}"
         sessions.update(report.sessions)
         records.update(report.records)
+    return sessions, records, units
+
+
+@dataset_app.command("characterize")
+def dataset_characterize(
+    manifests: Annotated[list[Path], typer.Argument(metavar="MANIFEST...",
+                                                     help="One or more dataset manifests, described together.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output.")] = False,
+) -> None:
+    """Stage I3a descriptive characterisation: feature distributions and candidate sequence representations.
+
+    Descriptive only: no thresholds, no classifier, no intervals. Values are reported per cohort over
+    sessions and over independent units, with the comparability assessment they depend on. Exit 9 if
+    a manifest is invalid."""
+    from ctf_phantom.integrity.characterization import characterize
+
+    sessions, records, units = _load_cohorts(manifests)
+    data = characterize(sessions, records, units)
+    if as_json:
+        _emit(data, True)
+        return
+    console.print(f"[dim]{data['interpretation']}[/]", highlight=False)
+    console.print(f"comparability (descriptive): {data['comparability']['verdict']}")
+    for name, cohort in data["cohorts"].items():
+        table = Table(title=f"{name}: {cohort['sessions']} sessions, {cohort['independent_units']} independent units")
+        for col in ("feature", "kind", "available", "median", "min", "max", "per-unit medians"):
+            table.add_column(col)
+        for fname, f in cohort["features"].items():
+            o = f["over_sessions"]
+            table.add_row(fname, f["kind"], str(f["available_sessions"]), str(o["median"]), str(o["min"]),
+                          str(o["max"]), ", ".join(f"{v:g}" for v in f["per_unit_medians"][:10]))
+        console.print(table)
+
+
+@dataset_app.command("diagnose")
+def dataset_diagnose(
+    manifests: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, readable=True,
+                                                     help="One or more dataset manifests, compared together.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output.")] = False,
+) -> None:
+    """Observation diagnostics: coverage, timing, capture errors, feature availability, comparability.
+
+    Uses research records only to group sessions by cohort; differences are data-quality findings,
+    never evidence about a solver. Exit 9 if a manifest is invalid."""
+    sessions, records, units = _load_cohorts(manifests)
     data = diagnose(sessions, records, units)
     if as_json:
         _emit(data, True)
@@ -271,12 +308,22 @@ def dataset_diagnose(
                       ", ".join(f"{k} {v}" for k, v in c["data_completeness"].items()),
                       ", ".join(f"{k} {v}" for k, v in c["capture_errors"].items()) or "none")
     console.print(table)
-    verdict = data["comparability"]
-    colour = {"comparable": "green", "not_comparable": "bold red"}.get(verdict["status"], "yellow")
-    console.print(f"comparability: [{colour}]{verdict['status']}[/]")
-    for b in verdict["blocking"]:
-        console.print(f"  [red]blocking[/] {b}", highlight=False)
-    for lim in verdict["limitations"]:
+    first = next(iter(data["comparability"].values()))
+    dims = Table(title="Comparability dimensions")
+    for col in ("dimension", "status", "blocking for"):
+        dims.add_column(col)
+    for name, dim in first["dimensions"].items():
+        blocking_for = [a for a, v in data["comparability"].items() if v["dimensions"][name]["blocking"]]
+        dims.add_row(name, dim["status"], ", ".join(blocking_for) or "-")
+    console.print(dims)
+    colours = {"experimentally_matched": "green", "comparable_with_limitations": "yellow", "not_suitable": "bold red"}
+    for analysis, verdict in data["comparability"].items():
+        colour = colours.get(verdict["verdict"], "yellow")
+        console.print(f"{analysis} analysis: [{colour}]{verdict['verdict']}[/] (instrumentation compatible: "
+                      f"{'yes' if verdict['instrumentation_compatible'] else 'no'})")
+        for b in verdict["blocking"]:
+            console.print(f"  [red]blocking[/] {b}", highlight=False)
+    for lim in first["limitations"]:
         console.print(f"  [yellow]limitation[/] {lim}", highlight=False)
 
 

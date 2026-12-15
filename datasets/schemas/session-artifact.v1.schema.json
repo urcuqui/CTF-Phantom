@@ -16,6 +16,20 @@
    "additionalProperties": false,
    "description": "How a session was collected. Research provenance: never part of a detector view.",
    "properties": {
+    "clock_discontinuity_s": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Seconds by which the collecting host's wall clock advanced beyond its monotonic clock during the session (host sleep or clock step); None when not measurable (no monotonic record). Research only.",
+     "title": "Clock Discontinuity S"
+    },
     "collector": {
      "maxLength": 64,
      "title": "Collector",
@@ -33,6 +47,22 @@
      ],
      "default": null,
      "title": "Environment Backend"
+    },
+    "environment_images": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "{service: rebuild-stable image content ID} of the challenge environment, when the backend records it (Docker). Used to check backend equivalence; research only.",
+     "title": "Environment Images"
     },
     "mechanism": {
      "description": "e.g. runner_trace, platform_capture, phase7a_raw_log",

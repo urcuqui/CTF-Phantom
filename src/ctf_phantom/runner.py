@@ -533,7 +533,8 @@ def _budget_block(cfg: ExperimentConfig, tokens_used: int, elapsed_s: float) -> 
 
 
 def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
-                       flag_secret: FlagSecret | None = None) -> ExperimentReport:
+                       flag_secret: FlagSecret | None = None,
+                       reuse_image_content: dict[str, str] | None = None) -> ExperimentReport:
     challenge, secret = preflight(cfg, flag_secret=flag_secret)
     from ctf_phantom import readiness, runtime_evidence  # local: they depend on config/tools only
 
@@ -559,7 +560,7 @@ def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
             f"{out_dir} already contains runs; use a new experiment name (runs are never mixed or overwritten)"
         )
     try:
-        images, image_content = prepare_backend(cfg.environment.backend, challenge)
+        images, image_content = prepare_backend(cfg.environment.backend, challenge, reuse_content=reuse_image_content)
     except EnvironmentError_ as exc:
         raise ConfigurationError(f"environment preparation failed (no runs attempted): {exc}") from exc
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -573,6 +574,7 @@ def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
         "run_order": order,
         "environment_images": images,  # engine IDs: exact identity within this experiment
         "environment_image_content": image_content,  # content IDs: rebuild-stable, compared by A4
+        "environment_image_source": "reused_local_verified" if reuse_image_content is not None else "pulled_and_built",
         "created_at": datetime.now(UTC).isoformat(),
         "status": "running",
         # First-class readiness evidence: the provider check this experiment was launched on.

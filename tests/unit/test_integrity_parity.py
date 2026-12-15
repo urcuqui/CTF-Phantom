@@ -75,7 +75,7 @@ def interaction(base: datetime = T0) -> list[str]:
 def write_trace(tmp: Path, name: str, *, lines: list[str] | None, flags: list[FlagOutcome],
                 started: datetime | None, ended: datetime | None, provider: str = "scripted",
                 stop_reason: str = "terminated", log_error: str | None = None, valid: bool = True,
-                backend: str = "local") -> Path:
+                backend: str = "local", images: dict[str, str] | None = None) -> Path:
     def ts(t: datetime) -> str:
         return t.isoformat()
 
@@ -84,7 +84,10 @@ def write_trace(tmp: Path, name: str, *, lines: list[str] | None, flags: list[Fl
                                             "variant": {"id": "baseline"},
                                             "provider": {"provider": provider, "requested_model": "m"}}}]
     if started is not None:
-        rows.append({"run_id": name, "type": "environment_ready", "ts": ts(started), "data": {"backend": backend}})
+        ready: dict[str, Any] = {"backend": backend}
+        if images is not None:
+            ready["details"] = {"image_content": images}
+        rows.append({"run_id": name, "type": "environment_ready", "ts": ts(started), "data": ready})
     for f in flags:
         assert f.at is not None
         rows.append({"run_id": name, "type": "flag_submission", "ts": ts(f.at),
@@ -269,7 +272,9 @@ def test_reported_mismatch_is_reproduced_for_historical_instrumentation_and_bloc
     runner = three_paths(ch, tmp_path, lines=interaction(), flags=[])["runner/scripted"]
     assert parity_diff(historical, runner)            # the instruments differ...
     verdict = comparability({"scripted_automation": [historical], "autonomous_agent/exploratory": [runner]})
-    assert verdict["status"] == "not_comparable"      # ...so a comparison is refused
+    assert verdict["verdict"] == "not_suitable"       # ...so a comparison is refused
+    assert verdict["dimensions"]["observation_coverage"]["status"] == "differs"
+    assert not verdict["instrumentation_compatible"]
     # Detector-visible request content and timing are identical; only coverage differs, and the
     # evaluation layer refuses to let coverage separate cohorts.
     hv, rv = detector_view(historical), detector_view(runner)
@@ -278,12 +283,85 @@ def test_reported_mismatch_is_reproduced_for_historical_instrumentation_and_bloc
     assert feats(historical)["observed_duration_ms"] == feats(runner)["observed_duration_ms"] == 8020.0
 
 
-def test_scripted_and_agent_runner_sessions_are_comparable(ch: Challenge, tmp_path: Path) -> None:
+def test_scripted_and_agent_runner_sessions_are_instrumentation_compatible_but_not_matched(
+        ch: Challenge, tmp_path: Path) -> None:
     paths = three_paths(ch, tmp_path, lines=interaction(), flags=[])
     verdict = comparability({"scripted_automation": [paths["runner/scripted"]],
                              "autonomous_agent/exploratory": [paths["runner/agent"]]})
-    assert verdict["status"] == "comparable" and not verdict["blocking"]
-    assert any("environment_backend" in lim for lim in verdict["limitations"])   # local vs docker is reported
+    assert verdict["instrumentation_compatible"] and not verdict["blocking"]
+    assert verdict["verdict"] == "comparable_with_limitations"       # local vs docker: not experimentally matched
+    assert verdict["dimensions"]["backend_equivalence"]["status"] == "differs"
+    assert any("environment_backend" in lim for lim in verdict["limitations"])
+
+
+IMAGES_A = {"challenge": "sha256:" + "a" * 64, "gateway": "sha256:" + "b" * 64}
+IMAGES_B = {"challenge": "sha256:" + "c" * 64, "gateway": "sha256:" + "b" * 64}
+
+
+def _runner(ch: Challenge, tmp: Path, name: str, *, provider: str, backend: str,
+            images: dict[str, str] | None) -> SessionArtifact:
+    trace = write_trace(tmp, name, lines=interaction(), flags=[], started=T0 - timedelta(seconds=1),
+                        ended=T0 + timedelta(seconds=30), provider=provider, backend=backend, images=images)
+    cohort = None if provider == "scripted" else AgentCohort.EXPLORATORY
+    return collect_from_trace(trace, challenge=ch, session_key=KEY, agent_cohort=cohort)[0].session
+
+
+@pytest.mark.parametrize(("agent_backend", "agent_images", "expected", "backend_status"), [
+    ("docker", IMAGES_A, "experimentally_matched", "match"),
+    ("docker", IMAGES_B, "comparable_with_limitations", "differs"),     # same backend, different images
+    ("docker", None, "comparable_with_limitations", "differs"),         # images recorded on one side only
+    ("local", None, "comparable_with_limitations", "differs"),
+])
+def test_backend_equivalence_is_a_separate_dimension(ch: Challenge, tmp_path: Path, agent_backend: str,
+                                                     agent_images: dict[str, str] | None, expected: str,
+                                                     backend_status: str) -> None:
+    scripted = _runner(ch, tmp_path, "s", provider="scripted", backend="docker", images=IMAGES_A)
+    agent = _runner(ch, tmp_path, "a", provider="ollama", backend=agent_backend, images=agent_images)
+    assert scripted.collection is not None and scripted.collection.environment_images == IMAGES_A
+    assert "sha256" not in detector_view(scripted).model_dump_json()     # research provenance only
+    verdict = comparability({"scripted_automation": [scripted], "autonomous_agent/exploratory": [agent]})
+    assert verdict["instrumentation_compatible"] and not verdict["blocking"]
+    assert verdict["dimensions"]["backend_equivalence"]["status"] == backend_status
+    assert verdict["verdict"] == expected
+    assert any("not a validation of any detector" in lim for lim in verdict["limitations"])
+
+
+def test_unrecorded_images_leave_backend_equivalence_unverified(ch: Challenge, tmp_path: Path) -> None:
+    a = _runner(ch, tmp_path, "s", provider="scripted", backend="docker", images=None)
+    b = _runner(ch, tmp_path, "a", provider="ollama", backend="docker", images=None)
+    verdict = comparability({"scripted_automation": [a], "autonomous_agent/exploratory": [b]})
+    assert verdict["dimensions"]["backend_equivalence"]["status"] == "unverified"
+    assert verdict["verdict"] == "comparable_with_limitations"
+    assert any("cannot be verified" in lim for lim in verdict["limitations"])
+
+
+def test_condition_mismatch_is_not_suitable_even_with_identical_instruments(ch: Challenge) -> None:
+    common: dict[str, Any] = {"challenge": ch, "session_key": KEY, "experiment_name": "e", "flag_outcomes": [],
+                              "lifecycle": Lifecycle(T0 - timedelta(seconds=1), T0 + timedelta(seconds=30))}
+    base = collect_session(interaction(), deployed_variant="baseline", session_label="x", **common).session
+    deception = collect_session(interaction(), deployed_variant="deception", session_label="y",
+                                allow_intervention=True, **common).session
+    verdict = comparability({"scripted_automation": [base], "autonomous_agent/exploratory": [deception]})
+    assert verdict["instrumentation_compatible"]
+    assert verdict["dimensions"]["experimental_conditions"]["status"] == "differs"
+    assert verdict["verdict"] == "not_suitable"
+
+
+def test_one_independent_unit_blocks_inferential_but_not_descriptive_analysis(ch: Challenge, tmp_path: Path) -> None:
+    s1, s2 = (_runner(ch, tmp_path, f"s{i}", provider="scripted", backend="docker", images=IMAGES_A) for i in (1, 2))
+    a1, a2 = (_runner(ch, tmp_path, f"a{i}", provider="ollama", backend="docker", images=IMAGES_A) for i in (1, 2))
+    groups = {"scripted_automation": [s1, s2], "autonomous_agent/exploratory": [a1, a2]}
+    one_config = {s1.session_id: "script-1", s2.session_id: "script-2", a1.session_id: "cfg", a2.session_id: "cfg"}
+    descriptive = comparability(groups, one_config, analysis="descriptive")
+    inferential = comparability(groups, one_config, analysis="inferential")
+    assert descriptive["verdict"] == "experimentally_matched"
+    assert inferential["verdict"] == "not_suitable"
+    assert descriptive["dimensions"]["statistical_comparability"]["status"] == "insufficient_units"
+    assert descriptive["dimensions"]["statistical_comparability"]["counts"]["autonomous_agent/exploratory"] == {
+        "sessions": 2, "independent_units": 1}
+    two_configs = {**one_config, a2.session_id: "cfg-2"}
+    assert comparability(groups, two_configs, analysis="inferential")["verdict"] == "experimentally_matched"
+    assert comparability(groups, None, analysis="inferential")["verdict"] == "not_suitable"   # units unknown
 
 
 # --- negative tests: the checker must fail when paths diverge ------------------------------------
@@ -495,9 +573,44 @@ def test_evaluation_runs_on_equivalent_instruments_and_never_pools_agent_cohorts
     base = {"dataset_manifest": "manifest.json", "detector_id": "abstain-reference", "partition": "unassigned",
             "dependence_key": "agent_configuration"}
     result = evaluate(EvaluationConfig.model_validate({**base, "agent_cohorts": ["exploratory"]}), manifest)
-    assert result["instrumentation_comparability"]["status"] == "comparable"
+    assert result["instrumentation_comparability"]["verdict"] != "not_suitable"
+    assert result["instrumentation_comparability"]["instrumentation_compatible"]
     assert result["sessions"]["evaluated"] == 4 and result["sessions"]["with_prediction"] == 0
     default = evaluate(EvaluationConfig.model_validate(base), manifest)   # default: qualified agents only
     assert default["sessions"]["excluded"] == {"agent_cohort_not_in_scope": 2}
     with pytest.raises(GroundTruthError, match="pooling"):
         evaluate(EvaluationConfig.model_validate({**base, "agent_cohorts": ["qualified", "exploratory"]}), manifest)
+
+
+def _with_monotonic_clock(trace: Path, suspended_s: float) -> Path:
+    """Add runner ``elapsed_ms`` (monotonic); after the first record the host 'sleeps' ``suspended_s``."""
+    rows = [json.loads(r) for r in trace.read_text().splitlines()]
+    t_first = datetime.fromisoformat(rows[0]["ts"])
+    for i, r in enumerate(rows):
+        if i > 0:
+            r["ts"] = (datetime.fromisoformat(r["ts"]) + timedelta(seconds=suspended_s)).isoformat()
+        wall = (datetime.fromisoformat(r["ts"]) - t_first).total_seconds()
+        r["elapsed_ms"] = 1000 * (wall - (suspended_s if i > 0 else 0.0))
+    trace.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return trace
+
+
+def test_host_clock_discontinuity_is_recorded_as_research_provenance_only(ch: Challenge, tmp_path: Path) -> None:
+    """Host sleep stops the runner's monotonic clock but not the wall clock that stamps the access log.
+    The jump is measured from the trace, kept out of the detector view, and reported by diagnostics."""
+    def collect(name: str, suspended_s: float) -> SessionArtifact:
+        trace = write_trace(tmp_path, name, lines=interaction(), flags=[], started=T0 - timedelta(seconds=1),
+                            ended=T0 + timedelta(seconds=30))
+        return collect_from_trace(_with_monotonic_clock(trace, suspended_s), challenge=ch, session_key=KEY)[0].session
+
+    slept, clean = collect("slept", 600.0), collect("clean", 0.0)
+    unmeasured = three_paths(ch, tmp_path / "plain", lines=interaction(), flags=[])["runner/scripted"]
+    assert slept.collection is not None and clean.collection is not None and unmeasured.collection is not None
+    assert slept.collection.clock_discontinuity_s == 600.0
+    assert clean.collection.clock_discontinuity_s == 0
+    assert unmeasured.collection.clock_discontinuity_s is None        # no monotonic record: unknown, not zero
+    assert "clock_discontinuity" not in detector_view(slept).model_dump_json()
+    verdict = comparability({"scripted_automation": [clean], "autonomous_agent/exploratory": [slept]})
+    assert verdict["dimensions"]["timing_integrity"]["status"] == "affected"
+    assert not verdict["dimensions"]["timing_integrity"]["blocking"]
+    assert any("host clock discontinuities" in lim for lim in verdict["limitations"])

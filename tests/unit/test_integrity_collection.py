@@ -358,7 +358,12 @@ def test_cli_dataset_diagnose(ch: Challenge, tmp_path: Path) -> None:
     res = runner.invoke(app, ["dataset", "diagnose", str(out / "manifest.json"), "--json"])
     assert res.exit_code == 0, res.output
     data = json.loads(res.output)
-    assert data["comparability"]["status"] == "single_cohort"
+    assert data["comparability"]["descriptive"]["verdict"] == "single_group"
+    assert set(data["comparability"]) == {"descriptive", "inferential"}
+    dims = data["comparability"]["descriptive"]["dimensions"]
+    assert set(dims) == {"schema_compatibility", "instrumentation_parity", "observation_coverage",
+                         "experimental_conditions", "backend_equivalence", "collection_mechanism",
+                         "feature_availability", "statistical_comparability", "timing_integrity"}
     cohort = data["cohorts"]["autonomous_agent/exploratory"]
     assert cohort["coverage"]["access_log"] == {"captured": 1}
     assert cohort["feature_availability"]["request_count"] == {"computed": 1}

@@ -20,21 +20,31 @@ Rules:
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 from ctf_phantom.integrity import SYNTHETIC_LABEL
-from ctf_phantom.integrity.datasets import DataKind, ValidationReport, validate_manifest
+from ctf_phantom.integrity.datasets import DataKind, EvidenceCategory, ValidationReport, validate_manifest
 from ctf_phantom.integrity.detection import registry
-from ctf_phantom.integrity.diagnostics import diagnose
+from ctf_phantom.integrity.detection.features import FEATURE_CONTRACT_VERSION, extract_features
+from ctf_phantom.integrity.diagnostics import ANALYSES, _group_summary, comparability, diagnose
 from ctf_phantom.integrity.observation import EventType
 from ctf_phantom.integrity.safe_io import UnsafeArtifactError
-from ctf_phantom.integrity.sessions import DataCompleteness, SessionArtifact, effective_coverage, missing_code
+from ctf_phantom.integrity.sessions import (
+    DETECTOR_VIEW_SCHEMA,
+    DataCompleteness,
+    SessionArtifact,
+    detector_view,
+    effective_coverage,
+    missing_code,
+)
 from ctf_phantom.integrity.taxonomy import SolverProfile
 
-SERVICE_VERSION = "1.1"   # 1.1: coverage, cohorts, diagnostics, research maturity
+SERVICE_VERSION = "1.2"   # 1.1: coverage, diagnostics, maturity; 1.2: research overview, dataset comparison
+MAX_COMPARE = 6
 MAX_MANIFESTS = 200
 MAX_PAGE = 200
 
@@ -79,7 +89,7 @@ class EvidenceService:
     # -- discovery ---------------------------------------------------------------------------------
     def _load(self) -> dict[str, _Dataset]:
         if self._datasets is None:
-            found: dict[str, _Dataset] = {}
+            loaded: list[tuple[str, str | None, Path, ValidationReport]] = []
             for root in self.roots:
                 for path in sorted(root.rglob("manifest.json"))[:MAX_MANIFESTS]:
                     if path.is_symlink() or "invalid" in path.relative_to(root).parts:
@@ -88,8 +98,15 @@ class EvidenceService:
                         report = validate_manifest(path)
                     except (UnsafeArtifactError, ValueError, OSError):
                         continue
-                    key = report.manifest.dataset_id if report.manifest else path.parent.name
-                    found.setdefault(key, _Dataset(key=key, manifest_path=path, report=report))
+                    m = report.manifest
+                    loaded.append((m.dataset_id if m else path.parent.name, m.dataset_version if m else None,
+                                   path, report))
+            # Two versions of one dataset id (e.g. a re-conversion) are both listed, as "<id>@<version>".
+            ids = Counter(i for i, _, _, _ in loaded)
+            found: dict[str, _Dataset] = {}
+            for dataset_id, version, path, report in loaded:
+                key = dataset_id if ids[dataset_id] == 1 else f"{dataset_id}@{version or path.parent.name}"
+                found.setdefault(key, _Dataset(key=key, manifest_path=path, report=report))
             self._datasets = found
         return self._datasets
 
@@ -126,10 +143,74 @@ class EvidenceService:
         }
 
     def maturity(self) -> list[dict[str, str]]:
-        """Research maturity by stage, as recorded (docs/research/integrity-i2-instrumentation-parity.md §9).
+        """Research maturity by area, as recorded (docs/research/integrity-i3a-behavioural-characterization.md §9).
 
         Fixed statements, not computed claims: they change only when the documented evidence changes."""
         return [dict(zip(("stage", "status", "basis"), row, strict=True)) for row in RESEARCH_MATURITY]
+
+    def research_overview(self) -> dict[str, Any]:
+        """Research Overview view: what exists, at which maturity level, computed from the datasets present.
+
+        Sessions are counted by the manifest's declared evidence category (a dataset-level declaration,
+        not a per-session label). Comparisons between datasets report dimension statuses only."""
+        datasets = [d for d in self._load().values() if d.report.valid and d.report.manifest is not None]
+        comparisons = []
+        scripted = [d for d in datasets if _category(d) == EvidenceCategory.SCRIPTED_AUTOMATION.value]
+        agents = [d for d in datasets if _category(d) in (EvidenceCategory.EXPLORATORY_AGENT.value,
+                                                          EvidenceCategory.QUALIFIED_AGENT.value)]
+        for a in scripted:
+            for b in agents:
+                verdict = self._compare([a, b], "descriptive")
+                comparisons.append({"datasets": [a.key, b.key], "verdict": verdict["verdict"],
+                                    "instrumentation_compatible": verdict["instrumentation_compatible"],
+                                    "dimensions": {k: v["status"] for k, v in verdict["dimensions"].items()}})
+        def available(cat: EvidenceCategory) -> dict[str, Any]:
+            # Per dataset, never summed: datasets may re-record the same scripts or re-export the same runs.
+            rows = [{"dataset_id": d.key, "sessions": len(d.report.sessions),
+                     "independent_units": _units_count(d.report)} for d in datasets if _category(d) == cat.value]
+            return {"available": any(r["sessions"] for r in rows), "datasets": rows,
+                    "largest_dataset_units": max((r["independent_units"] or 0 for r in rows), default=0)}
+        return {
+            "service_version": SERVICE_VERSION, "levels": list(MATURITY_LEVELS),
+            "maturity": self.maturity(),
+            "datasets": len(datasets),
+            "populations": {"scripted_automation": available(EvidenceCategory.SCRIPTED_AUTOMATION),
+                            "exploratory_agent": available(EvidenceCategory.EXPLORATORY_AGENT),
+                            "qualified_agent": available(EvidenceCategory.QUALIFIED_AGENT),
+                            "human_participant": available(EvidenceCategory.HUMAN_PARTICIPANT),
+                            "ai_assisted_human": available(EvidenceCategory.AI_ASSISTED_HUMAN),
+                            "synthetic_fixture": available(EvidenceCategory.SYNTHETIC_FIXTURE)},
+            "population_note": "Counts are per dataset and are not summed: datasets may re-record the same "
+                               "scripts or re-export the same runs.",
+            "comparisons": comparisons,
+            "detectors": {"registered": len(registry.detector_ids()),
+                          "validated": sum(1 for i in registry.detector_ids()
+                                           if registry.get(i).spec.validation_status.value != "unvalidated")},
+            "mitigation": {"status": "pending", "basis": "design records only; no mitigation has been evaluated"},
+            "statements": self.overview()["statements"],
+        }
+
+    def compare(self, dataset_ids: list[str], *, analysis: str = "descriptive") -> dict[str, Any]:
+        """Observation Diagnostics view: are these datasets suitable for a given analysis?
+
+        Groups are the datasets themselves (never ground-truth labels), so this is an ordinary view."""
+        if not 2 <= len(dataset_ids) <= MAX_COMPARE or len(set(dataset_ids)) != len(dataset_ids):
+            raise ValueError(f"compare 2-{MAX_COMPARE} distinct datasets")
+        if analysis not in ANALYSES:
+            raise ValueError(f"analysis must be one of {ANALYSES}")
+        chosen = [self._dataset(i) for i in dataset_ids]
+        result = self._compare(chosen, analysis)
+        units = _unit_map(chosen)
+        result["datasets"] = {d.key: {"evidence_status": _status(d.report).value, "evidence_category": _category(d),
+                                      **_group_summary(list(d.report.sessions.values()), units)}
+                              for d in chosen}
+        result["interpretation"] = ("Suitability of observations for an analysis. A favourable verdict is a "
+                                    "precondition, not evidence that any feature separates solver profiles.")
+        return result
+
+    def _compare(self, chosen: list[_Dataset], analysis: str) -> dict[str, Any]:
+        groups = {d.key: list(d.report.sessions.values()) for d in chosen}
+        return comparability(groups, _unit_map(chosen), analysis=analysis)
 
     def diagnostics(self, dataset_id: str, *, research_mode: bool = False) -> dict[str, Any]:
         """Observation diagnostics for one dataset (data quality; never evidence about solvers).
@@ -161,6 +242,7 @@ class EvidenceService:
                 "partitions": {k.value: v for k, v in m.session_counts.items()} if m else {},
                 "grouping_keys": [g.value for g in m.grouping_keys] if m else [],
                 "known_limitations": list(m.known_limitations) if m else [],
+                **_dataset_profile(d.report),
             })
         return out
 
@@ -229,18 +311,107 @@ class EvidenceService:
                 "warning": "Research-only. Do not show alongside detector output without blinding."}
 
 
+# Maturity levels, in order. "experimentally evaluated" means run on recorded data under a documented
+# procedure; "empirically validated" means shown to hold on independent data under a registered protocol.
+MATURITY_LEVELS = ("pending", "implemented", "software-tested", "experimentally evaluated",
+                   "empirically validated", "blocked")
+
 RESEARCH_MATURITY: tuple[tuple[str, str, str], ...] = (
     ("I1 integrity foundation", "software-tested", "committed d80ade7; unit tests"),
-    ("I2 controlled observation", "software-tested",
-     "collector 2.0 with instrumentation parity tests; uncommitted pending owner review"),
-    ("I3 agent detection", "proposed", "no detector predicts; no qualified agent cohort"),
-    ("I4 selective mitigation", "proposed", "design records only"),
-    ("I5 integrity studio", "implemented (backend service); views proposed", "Studio prototype not yet wired"),
-    ("I6 cross-challenge generalisation", "not started", "Phantom-001 only"),
-    ("Qualified agent cohort", "blocked", "no configuration has passed Phase 6 (qwen3:8b Q5 2/5)"),
-    ("Exploratory agent cohort", "proposed", "protocol draft 0.1; 5 historical qwen3:8b traces only"),
-    ("Human participant cohorts", "blocked", "requires ethics approval and consent; none collected"),
+    ("I2 controlled observation and instrumentation parity", "software-tested",
+     "committed 7f2e421; parity, mutation-checked and capture tests"),
+    ("Backend-matched scripted controls", "experimentally evaluated",
+     "40 Docker sessions on the reference images (content IDs verified); paired local/Docker check"),
+    ("I3a behavioural characterisation", "experimentally evaluated",
+     "descriptive only; one exploratory configuration (one independent unit)"),
+    ("I3 agent detection", "pending", "both baseline detectors abstain; no detector validated"),
+    ("I4 selective mitigation", "pending", "design records only"),
+    ("I5 integrity studio", "implemented",
+     "read-only evidence service; Studio views on an uncommitted development branch, not merged"),
+    ("I6 cross-challenge generalisation", "pending", "Phantom-001 only"),
+    ("Qualified agent population", "blocked", "no configuration has passed Phase 6 (qwen3:8b Q5 2/5)"),
+    ("Exploratory agent population", "experimentally evaluated",
+     "5 historical qwen3:8b sessions (1 configuration); protocol 0.2 matrix awaits approval"),
+    ("Human participant populations", "blocked", "requires ethics approval and consent; none collected"),
 )
+
+
+def _category(d: _Dataset) -> str:
+    m = d.report.manifest
+    return m.evidence_category.value if m is not None and m.evidence_category else "unspecified"
+
+
+def _unit_map(chosen: list[_Dataset]) -> dict[str, str]:
+    units: dict[str, str] = {}
+    for d in chosen:
+        m = d.report.manifest
+        if m is not None and m.grouping_keys:
+            key = m.grouping_keys[0]
+            units.update({e.session_id: f"{d.key}:{e.groups[key]}" for e in m.sessions if key in e.groups})
+    return units
+
+
+def _units_count(report: ValidationReport) -> int | None:
+    m = report.manifest
+    if m is None or not m.grouping_keys:
+        return None
+    ids = {e.groups[m.grouping_keys[0]] for e in m.sessions if m.grouping_keys[0] in e.groups}
+    return len(ids) or None
+
+
+def _dataset_profile(report: ValidationReport) -> dict[str, Any]:
+    """Dataset Explorer fields: units, ground-truth availability, coverage, backend, provenance."""
+    m = report.manifest
+    sessions = list(report.sessions.values())
+    coverage: dict[str, Counter[str]] = {}
+    collectors: Counter[str] = Counter()
+    backends: Counter[str] = Counter()
+    images: Counter[str] = Counter()
+    mechanisms: Counter[str] = Counter()
+    clock: Counter[str] = Counter()
+    for s in sessions:
+        for cat, status in effective_coverage(s).items():
+            coverage.setdefault(cat.value, Counter())[status.value] += 1
+        c = s.collection
+        collectors[c.collector if c else "collector 1.0 (legacy, no declared coverage)"] += 1
+        backends[(c.environment_backend if c and c.environment_backend else "unrecorded")] += 1
+        images[",".join(f"{k}={v[:19]}" for k, v in c.environment_images.items())
+               if c and c.environment_images else "unrecorded"] += 1
+        mechanisms[c.mechanism if c else "legacy"] += 1
+        d = c.clock_discontinuity_s if c else None
+        clock["unmeasured" if d is None else "discontinuity" if d > 0 else "continuous"] += 1
+    all_captured = bool(sessions) and all(v == Counter({"captured": len(sessions)}) for v in coverage.values())
+    legacy = any(s.collection is None for s in sessions)
+    if not sessions:
+        profile = "no sessions"
+    elif legacy:
+        profile = "historical (collector 1.0); not observation-compatible with collector 2.0 datasets"
+    elif all_captured:
+        profile = "observation-compatible (collector 2.0, every category captured)"
+    else:
+        profile = "collector 2.0, partial coverage (some categories not captured)"
+    return {
+        "independent_units": _units_count(report),
+        "oracle_records": {"research_records": len(report.records),
+                         "label_sources": [s.value for s in m.label_sources] if m else [],
+                         "available": bool(report.records)},
+        "instrumentation_profile": profile,
+        "coverage": {k: dict(v) for k, v in sorted(coverage.items())},
+        "observation_modes": dict(Counter(s.observation_mode.value for s in sessions)),
+        "backends": dict(backends), "environment_images": dict(images), "collectors": dict(collectors),
+        "collection_mechanisms": dict(mechanisms), "timing_integrity": dict(clock),
+        "feature_contract": FEATURE_CONTRACT_VERSION,
+        "provenance": {"collection_protocol": m.collection_protocol if m else None,
+                       "challenges": [{"challenge_id": c.challenge_id, "challenge_hash": c.challenge_hash,
+                                       "variants": list(c.variant_ids)} for c in m.challenge_versions] if m else []},
+    }
+
+
+def _session_features(s: SessionArtifact) -> list[dict[str, Any]]:
+    from ctf_phantom.integrity.characterization import feature_kind
+
+    return [{"name": f.name, "value": f.value, "missing_reason": f.missing_reason, "kind": feature_kind(f.name)}
+            for f in extract_features(detector_view(s))]
 
 
 def _public_warnings(warnings: list[str]) -> list[str]:
@@ -294,6 +465,8 @@ def _session_view(s: SessionArtifact, status: EvidenceStatus) -> dict[str, Any]:
         "provenance": [p.model_dump(mode="json") for p in s.provenance],
         "observations": observations, "annotations": annotations,
         "event_types": sorted({e.event_type.value for e in s.events}),
+        "features": _session_features(s),
+        "feature_contract": FEATURE_CONTRACT_VERSION, "detector_view_schema": DETECTOR_VIEW_SCHEMA,
         "timing": "relative offsets only" if any(o is not None for o in offsets.values()) else "order only",
         "known_event_types": [t.value for t in EventType],
     }

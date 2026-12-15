@@ -4,8 +4,10 @@
  "challenge_id": "phantom_001",
  "challenge_version": "1.0.0",
  "collection": {
+  "clock_discontinuity_s": null,
   "collector": "phantom_001.observation 2.0",
   "environment_backend": null,
+  "environment_images": null,
   "mechanism": "platform_capture",
   "timing_mode": "coarse 1000ms",
   "timing_spec": "phantom_001.timing 1.0"

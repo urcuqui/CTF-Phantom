@@ -113,8 +113,43 @@ qwen3:8b at 2/5.
 - qwen3:8b produced output truncation in one run (r002, step 7);
 - no paid provider has been run.
 
-## 7. Next step
+## 7. Prerequisites for a qualified-agent campaign (2026-12-15)
 
-Identify a host that meets criteria 1–3. Complete and commit the host-change amendment on the
-Phase 6 line. Then run the pinned qwen3-coder:30b qualification unchanged. Only after a GO,
-register the observation-cohort protocol in §5.
+The current constraints, all unchanged and re-checked on 2026-12-15 (read-only):
+- **Host:** Apple M4 Pro, 24 GiB unified memory, about 17.3 GiB GPU memory available.
+- **Fallback memory:** qwen3-coder:30b needs an estimated 20.3–20.8 GiB at 32,768 tokens. Measured
+  residency was 81.5%.
+- **Runtime:** Ollama **0.40.19** installed and pinned.
+- **Fallback model:** digest `06c1097e…` installed, never run. Only readiness evidence exists under
+  `results/phantom_001_qwen3_coder_30b_baseline_qualification_v1/`.
+- **Host-change amendment:** a draft at `f8e9920`, not in force.
+- **Qualification so far:** qwen3:8b passes Q1–Q4 and Q6, **fails Q5 (2/5)**, and Q7 is manual.
+  The decision is PENDING_MANUAL_REVIEW, with provisional CONDITIONAL GO. It is not qualified.
+- **Free disk:** 25 GiB, which constrains pulling any additional model.
+
+**Prerequisites, in order.** None of them weakens a gate.
+1. **Host.** A host where qwen3-coder:30b at 32,768 context is fully resident (`size_vram` =
+   `size`, amendment criterion 3), with Docker Engine and Compose v2 and Ollama 0.40.19 exactly.
+   - Examples: Apple Silicon with ≥ 48 GiB unified memory, or a discrete GPU with ≥ 24 GiB.
+   - These are examples, not thresholds. Criterion 3 is the test.
+2. **Amendment.** Name the host, verify criteria 1–3 on it, record the result in the protocol's
+   Amendments list, and commit it before any run.
+3. **Images.** On the new host, build the challenge image from the same pinned base digest and
+   record its content ID. A different content ID than the registered host is reported as a host
+   difference. Because the build runs `pip install`, image identity across hosts is not
+   guaranteed.
+4. **Flag secret.** Transfer it out of band, then verify the fingerprint `75af414dc23edda7`.
+5. **Sleep prevention.** Prevent host sleep during runs. I3a found two qwen3:8b runs with host
+   suspensions. Clock continuity is now recorded per session.
+6. **Execute the pinned qwen3-coder:30b qualification unchanged:** 5 baseline runs, Q1–Q7, Q5
+   ≥ 3/5.
+7. **Only after a GO:** register the observation-cohort protocol in §5. Export with `--agent-cohort
+   qualified --qualification-ref <decision>`.
+8. **Paid candidates** remain outside scope until the owner approves a budget. No paid request has
+   been made.
+
+## 8. Next step
+
+Identify a host that meets prerequisite 1. Until then, the exploratory track
+([protocol 0.2](exploratory-agent-observation-protocol.md)) is the only agent data path. It never
+substitutes for qualification.

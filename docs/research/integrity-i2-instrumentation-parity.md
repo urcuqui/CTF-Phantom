@@ -202,8 +202,8 @@ The first fault was initially **not** detected. It is now caught by
 
 ## 7. Diagnostics
 
-`ctf-phantom dataset diagnose MANIFEST... [--json]` (`integrity/diagnostics.py`, version 1.0)
-reports, per cohort:
+`ctf-phantom dataset diagnose MANIFEST... [--json]` (`integrity/diagnostics.py`, version 2.0
+since 2026-12-15) reports, per cohort:
 - session counts and independent units;
 - coverage per category, capture errors and data completeness;
 - event categories present;
@@ -211,12 +211,31 @@ reports, per cohort:
   challenge, mechanism, backend);
 - feature availability with missing reasons.
 
-It then gives a verdict:
-- **blocking fields:** coverage, collector, timing spec, timing mode, observation mode, challenge
-  condition, challenge. Any difference gives `not_comparable`.
-- **limitation fields:** environment backend, mechanism. Differences are reported, not blocking.
+Diagnostics 2.0 separates comparability into dimensions instead of giving a single "comparable"
+label, because instrumentation parity does not remove experimental confounders.
 
-Even a `comparable` verdict carries the statement that equivalence is not evidence of detection.
+| Dimension | Checks | Blocking? |
+|---|---|---|
+| schema compatibility | event and session schema versions | yes |
+| instrumentation parity | collector, timing spec, timing mode | yes |
+| observation coverage | capture status per category | yes |
+| experimental conditions | challenge version, deployed condition, observation mode | yes |
+| backend equivalence | backend and environment image content IDs (`collection.environment_images`) | no (limitation) |
+| collection mechanism | runner trace, platform capture, historical conversion | no |
+| feature availability | contract features computed in every group | no; unavailable features are excluded |
+| statistical comparability | independent units per group | only for `inferential` analysis |
+| timing integrity | host clock discontinuities (`collection.clock_discontinuity_s`) | no; temporal results reported with and without |
+
+Verdicts are given per analysis (`descriptive`, `inferential`):
+- `not_suitable`: a blocking dimension differs, or (inferential) a group has fewer than two
+  independent units or unknown units;
+- `comparable_with_limitations`: instrumentation compatible and conditions matched, but the backend
+  or its images differ or cannot be verified;
+- `experimentally_matched`: in addition, backend and images match. This covers recorded conditions
+  only.
+
+`instrumentation_compatible` is reported separately: schema, instrumentation and coverage match.
+Every favourable verdict carries the statement that comparability is not evidence of detection.
 The evidence service exposes diagnostics only in research mode. Ordinary views show a generic
 warning that names no cohort.
 

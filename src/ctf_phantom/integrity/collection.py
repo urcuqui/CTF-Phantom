@@ -55,7 +55,7 @@ import hashlib
 import hmac
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -161,6 +161,8 @@ class ObservationCapture:
     access_log_error: str | None = None
     mechanism: str = "platform_capture"
     environment_backend: str | None = None
+    environment_images: Mapping[str, str] | None = None
+    clock_discontinuity_s: float | None = None
 
 
 @dataclass(frozen=True)
@@ -229,7 +231,8 @@ def collect_session(lines: Sequence[str] | None, *, challenge: Challenge, deploy
                     timing: TimingMode = TimingMode.RELATIVE, resolution_ms: int = 1000,
                     include_absolute_times: bool = False, allow_intervention: bool = False,
                     extra_scrub_tokens: Sequence[str] = (), access_log_error: str | None = None,
-                    mechanism: str = "platform_capture", environment_backend: str | None = None) -> CollectedSession:
+                    mechanism: str = "platform_capture", environment_backend: str | None = None,
+                    environment_images: Mapping[str, str] | None = None) -> CollectedSession:
     """Build an observation-only session artifact from operator-visible records.
 
     This is the entry point for any platform, including a future human-participant platform:
@@ -238,7 +241,7 @@ def collect_session(lines: Sequence[str] | None, *, challenge: Challenge, deploy
     was, and saw no submissions); ``lifecycle=None`` means start and end were not recorded."""
     capture = ObservationCapture(access_log=lines, flag_outcomes=flag_outcomes, lifecycle=lifecycle,
                                  access_log_error=access_log_error, mechanism=mechanism,
-                                 environment_backend=environment_backend)
+                                 environment_backend=environment_backend, environment_images=environment_images)
     return normalize_capture(capture, challenge=challenge, deployed_variant=deployed_variant,
                              session_key=session_key, session_label=session_label, experiment_name=experiment_name,
                              timing=timing, resolution_ms=resolution_ms,
@@ -424,6 +427,9 @@ def normalize_capture(capture: ObservationCapture, *, challenge: Challenge, depl
                               note=f"collector {COLLECTOR_ID} {COLLECTOR_VERSION}; adapter {ADAPTER_ID} "
                                    f"{ADAPTER_VERSION}; timing {timing_note}")] if source_sha else []
     collection = CollectionProvenance(mechanism=capture.mechanism, environment_backend=capture.environment_backend,
+                                      environment_images=(dict(capture.environment_images)
+                                                          if capture.environment_images else None),
+                                      clock_discontinuity_s=capture.clock_discontinuity_s,
                                       collector=f"{COLLECTOR_ID} {COLLECTOR_VERSION}", timing_spec=TIMING_SPEC,
                                       timing_mode=timing_note)
     session = SessionArtifact(
@@ -465,6 +471,8 @@ class TraceFacts:
     provider: str | None
     log_error: str | None = None
     backend: str | None = None
+    images: dict[str, str] | None = None
+    clock_discontinuity_s: float | None = None
     run_status: str | None = None
     stop_reason: str | None = None
 
@@ -476,9 +484,14 @@ def read_trace_facts(trace_path: Path) -> TraceFacts:
         raise UnsafeArtifactError(f"{trace_path.name}: trace too large")
     found: dict[str, Any] = {}
     flags: list[FlagOutcome] = []
+    clocks: list[tuple[datetime, float]] = []
     for raw in trace_path.read_text(encoding="utf-8").splitlines():
         rec = json.loads(raw, parse_constant=_reject_constant)
         kind = rec.get("type") if isinstance(rec, dict) else None
+        if isinstance(rec, dict):
+            wall, mono = _ts(rec.get("ts")), rec.get("elapsed_ms")
+            if wall is not None and isinstance(mono, int | float) and not isinstance(mono, bool):
+                clocks.append((wall, float(mono)))
         if kind not in TRACE_TYPES_READ:
             continue   # llm_* and tool_* payloads are discarded without being inspected
         data = rec.get("data") or {}
@@ -511,7 +524,12 @@ def read_trace_facts(trace_path: Path) -> TraceFacts:
         else:
             log_error = "environment_logs record without lines"
     backend = (ready[1].get("backend") if ready else None)
+    details = (ready[1].get("details") if ready else None) or {}
+    raw_images = details.get("image_content") if isinstance(details, dict) else None
+    images = ({str(k): str(v) for k, v in raw_images.items()}
+              if isinstance(raw_images, dict) and raw_images else None)
     return TraceFacts(
+        clock_discontinuity_s=_clock_discontinuity(clocks),
         run_id=str(start_rec.get("run_id")), experiment=str(start.get("experiment") or "unnamed"),
         challenge_id=str((start.get("challenge") or {}).get("id")),
         variant=str(variant.get("id") if isinstance(variant, dict) else variant),
@@ -520,9 +538,25 @@ def read_trace_facts(trace_path: Path) -> TraceFacts:
                             ended_at=_ts(finished[0].get("ts")) if finished else None, end_reason=end_reason),
         flags=flags, seed=start.get("seed") if isinstance(start.get("seed"), int) else None,
         requested_model=provider.get("requested_model"), provider=provider.get("provider"),
-        log_error=log_error, backend=str(backend) if isinstance(backend, str) else None,
+        log_error=log_error, backend=str(backend) if isinstance(backend, str) else None, images=images,
         run_status=str(finished[1].get("status")) if finished else None,
         stop_reason=str(finished[1].get("stop_reason")) if finished and finished[1].get("stop_reason") else None)
+
+
+def _clock_discontinuity(clocks: Sequence[tuple[datetime, float]]) -> float | None:
+    """Total forward jump of the wall clock relative to the monotonic clock (host sleep or clock step).
+
+    Jumps below one second are scheduling noise and ignored. None if fewer than two records carry both
+    clocks. The runner's monotonic clock pauses while the host sleeps; the wall clock (and so the
+    challenge server's log timestamps) does not."""
+    if len(clocks) < 2:
+        return None
+    total = 0.0
+    for (w0, m0), (w1, m1) in zip(clocks, clocks[1:], strict=False):
+        jump = (w1 - w0).total_seconds() - (m1 - m0) / 1000
+        if jump > 1.0:
+            total += jump
+    return round(total, 3)
 
 
 def _reject_constant(value: str) -> Any:
@@ -537,7 +571,8 @@ def capture_from_trace(facts: TraceFacts) -> ObservationCapture:
     has_life = life.started_at is not None or life.ended_at is not None or life.end_reason is not None
     return ObservationCapture(access_log=facts.lines, flag_outcomes=facts.flags,
                               lifecycle=life if has_life else None, access_log_error=facts.log_error,
-                              mechanism="runner_trace", environment_backend=facts.backend)
+                              mechanism="runner_trace", environment_backend=facts.backend,
+                              environment_images=facts.images, clock_discontinuity_s=facts.clock_discontinuity_s)
 
 
 def _research_record(facts: TraceFacts, session_id: str, *, agent_cohort: AgentCohort | None,

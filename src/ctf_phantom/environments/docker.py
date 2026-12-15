@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
 import uuid
+from collections.abc import Mapping
 from typing import Any
 
 from ctf_phantom.environments.base import (
@@ -25,7 +27,7 @@ from ctf_phantom.environments.base import (
     IsolationError,
     free_local_port,
 )
-from ctf_phantom.images import content_id, normalize_image_id
+from ctf_phantom.images import compare_image_maps, content_id, normalize_image_id
 
 _EGRESS_PROBE = (
     "import socket,sys\n"
@@ -45,6 +47,22 @@ def docker_available() -> bool:
         return False
 
 
+# Optional execution scope for run project names. Test sessions set a unique value so that two
+# executions (e.g. two worktrees' suites) can tell their own compose projects apart, and so that
+# cleanup checks only ever look at their own resources. Unset in ordinary runs: project names then
+# keep the historical ``phantom_<challenge>_<8 hex>`` form.
+COMPOSE_SCOPE_ENV = "CTF_PHANTOM_COMPOSE_SCOPE"
+_SCOPE = re.compile(r"^[a-z0-9]{1,16}$")
+
+
+def compose_project_prefix(challenge_id: str) -> str:
+    """Prefix shared by every run project of this execution (scope included when set)."""
+    scope = os.environ.get(COMPOSE_SCOPE_ENV, "")
+    if scope and not _SCOPE.match(scope):
+        raise EnvironmentError_(f"{COMPOSE_SCOPE_ENV} must match {_SCOPE.pattern}")
+    return f"phantom_{challenge_id}_{scope}_" if scope else f"phantom_{challenge_id}_"
+
+
 _BUILD_ENV = {"PHANTOM_FLAG": "PHANTOM{000000000000000000000000}", "PHANTOM_HOST_PORT": "0"}
 
 
@@ -56,13 +74,19 @@ def image_inspect(ref: str) -> dict[str, Any]:
     return data
 
 
-def prepare_images(challenge: Any, *, timeout: float = 900) -> tuple[dict[str, str], dict[str, str]]:
+def prepare_images(challenge: Any, *, timeout: float = 900,
+                   reuse_content: Mapping[str, str] | None = None) -> tuple[dict[str, str], dict[str, str]]:
     """Pull + build the challenge's images ONCE per experiment.
 
     Returns ``({service: engine_id}, {service: content_id})`` (see ``ctf_phantom.images``).
 
     Runs then start with ``build=False`` so every run of an experiment uses byte-identical images
     (compose labels images with the project name, so per-run builds would yield new image IDs).
+
+    ``reuse_content`` (``{service: content_id}``, e.g. recorded by an earlier experiment) switches to
+    offline reuse: nothing is pulled or built; the images already present in the local engine are
+    inspected and must have exactly these content IDs, otherwise preparation fails. This lets a new
+    experiment run on the very images an earlier one used without network access.
     """
     if not docker_available():
         raise BackendUnavailableError("Docker daemon not reachable. Start Docker or use --backend local.")
@@ -79,8 +103,9 @@ def prepare_images(challenge: Any, *, timeout: float = 900) -> tuple[dict[str, s
             raise EnvironmentError_(f"compose {' '.join(args)} failed: {proc.stderr.strip()}")
         return proc.stdout
 
-    run("pull", "--ignore-buildable", "--quiet")
-    run("build", "--quiet")
+    if reuse_content is None:
+        run("pull", "--ignore-buildable", "--quiet")
+        run("build", "--quiet")
     services = json.loads(run("config", "--format", "json")).get("services", {})
     images: dict[str, str] = {}
     contents: dict[str, str] = {}
@@ -94,6 +119,11 @@ def prepare_images(challenge: Any, *, timeout: float = 900) -> tuple[dict[str, s
             contents[service] = content_id(data)
         except ValueError as exc:
             raise EnvironmentError_(f"{ref}: {exc}") from exc
+    if reuse_content is not None:
+        problem = compare_image_maps(dict(reuse_content), contents)
+        if problem is not None:
+            raise EnvironmentError_(f"offline image reuse: local images do not match the expected content IDs "
+                                    f"({problem}); nothing was pulled or built")
     return images, contents
 
 
@@ -104,7 +134,8 @@ class DockerComposeEnvironment(ChallengeEnvironment):
         super().__init__(*args, **kwargs)
         self.build = build
         self.verify_isolation = verify_isolation
-        self.project = f"phantom_{self.challenge.id}_{uuid.uuid4().hex[:8]}"
+        # Unique per run; teardown (`down -p <project>`) can only ever touch this run's resources.
+        self.project = f"{compose_project_prefix(self.challenge.id)}{uuid.uuid4().hex[:8]}"
         self.compose_file = self.challenge.root / self.challenge.spec.app.compose_file
         self._env: dict[str, str] | None = None
         self._logs: list[str] = []
