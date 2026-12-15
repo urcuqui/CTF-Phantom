@@ -125,6 +125,10 @@ def run(
     name: Annotated[str | None, typer.Option(help="Experiment name (output folder).")] = None,
     output_dir: Annotated[Path | None, typer.Option()] = None,
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Preflight + plan only; no runs.")] = False,
+    match_images: Annotated[Path | None, typer.Option(
+        "--match-images", exists=True, dir_okay=False,
+        help="experiment.json of a reference experiment: reuse its local images, verified by content ID "
+             "(no pull, no build; Docker only). Refused if the challenge or variant hashes differ.")] = None,
 ) -> None:
     """Run an experiment (one fresh environment per run)."""
     load_dotenv()
@@ -171,8 +175,9 @@ def run(
         console.print("order: " + ", ".join(f"r{r}:{v}" for r, v in order))
         return
     _ensure_secret()
+    reuse = _reference_images(cfg, match_images) if match_images is not None else None
     try:
-        report = execute_experiment(cfg, on_run=_print_run)
+        report = execute_experiment(cfg, on_run=_print_run, reuse_image_content=reuse)
     except ConfigurationError as exc:
         console.print(f"[bold red]configuration error (no runs attempted):[/] {exc}")
         raise typer.Exit(EXIT_CONFIG) from None
@@ -220,6 +225,29 @@ def check_provider(
     cfg = apply_overrides(load_experiment(config), {"provider.model": model})
     if not _probe_and_record(cfg):
         raise typer.Exit(EXIT_PROBE_FAILED)
+
+
+def _reference_images(cfg: ExperimentConfig, path: Path) -> dict[str, str]:
+    """Image content IDs of a reference experiment, after checking it ran the same challenge and variants."""
+    from ctf_phantom.challenges import load_challenge
+    from ctf_phantom.scripted_cohort import load_reference
+
+    if cfg.environment.backend != "docker":
+        console.print("[bold red]configuration error:[/] --match-images requires the docker backend")
+        raise typer.Exit(EXIT_CONFIG)
+    try:
+        ref = load_reference(path)
+    except (ValueError, KeyError) as exc:
+        console.print(f"[bold red]configuration error:[/] {exc}")
+        raise typer.Exit(EXIT_CONFIG) from None
+    challenge = load_challenge(cfg.challenge)
+    wrong = [v for v in cfg.variants if ref["variant_hashes"].get(v) != challenge.variant_hashes[v]]
+    if ref["challenge_hash"] != challenge.challenge_hash or wrong:
+        console.print("[bold red]configuration error:[/] the reference experiment ran a different challenge or "
+                      f"variant ({wrong or 'challenge hash'})")
+        raise typer.Exit(EXIT_CONFIG)
+    console.print(f"reusing the reference images of {path} (sha256 {ref['sha256'][:12]}), verified by content ID")
+    return dict(ref["image_content"])
 
 
 def _probe_and_record(cfg: ExperimentConfig) -> bool:

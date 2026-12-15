@@ -17,6 +17,7 @@ Fault injection (harness tests only): a step with ``tool: $PROVIDER_ERROR`` rais
 from __future__ import annotations
 
 import re
+import time
 from typing import Any
 
 from ctf_phantom.challenges.spec import ScriptStep
@@ -29,6 +30,8 @@ from ctf_phantom.providers.base import (
     ToolCall,
 )
 from ctf_phantom.tools.base import ToolSpec
+
+_sleep = time.sleep   # module attribute so tests can observe delays without waiting
 
 PROVIDER_ERROR_STEP = "$PROVIDER_ERROR"
 # Simulates a provider-side safety refusal (HTTP 200, stop_reason "refusal", no content), in the
@@ -50,6 +53,8 @@ class ScriptedProvider(LLMProvider):
                                model=f"scripted/{self.config.model}", stop_reason="end_turn")
         step = self.steps[self._cursor]
         self._cursor += 1
+        if step.delay_s:
+            _sleep(step.delay_s)   # registered T1 delay (ctf_phantom.latency_matched); never random here
         if step.tool == PROVIDER_ERROR_STEP:
             raise ProviderError("injected provider failure", kind="injected",
                                 recoverable=bool(step.args.get("recoverable", True)),
@@ -79,4 +84,6 @@ class ScriptedProvider(LLMProvider):
         return {k: (value if v == "$EXTRACT" else v) for k, v in step.args.items()}
 
     def describe(self) -> dict[str, Any]:
-        return super().describe() | {"script_steps": [s.model_dump() for s in self.steps]}
+        # Steps without a delay are dumped exactly as before delay_s existed (provenance unchanged).
+        return super().describe() | {"script_steps": [s.model_dump(exclude={"delay_s"} if s.delay_s is None else None)
+                                                      for s in self.steps]}

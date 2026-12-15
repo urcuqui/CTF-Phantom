@@ -88,7 +88,8 @@ def control_steps(scenario: Scenario, seed: int, challenge: Challenge) -> list[d
 
 
 def _config(population: str, seed: int, steps: list[dict[str, Any]], root: Path, *, backend: str = "local",
-            reference: dict[str, Any] | None = None) -> ExperimentConfig:
+            reference: dict[str, Any] | None = None, name: str | None = None,
+            wall_time_from_reference: bool = False) -> ExperimentConfig:
     environment = EnvironmentConfig.model_validate({"backend": backend}).model_dump()
     agent: dict[str, Any] = {"max_steps": len(steps) + 1}
     if reference is not None:
@@ -97,8 +98,10 @@ def _config(population: str, seed: int, steps: list[dict[str, Any]], root: Path,
         environment["startup_timeout_s"] = reference["environment"]["startup_timeout_s"]
         for key in ("request_timeout_s", "max_observation_chars"):
             agent[key] = reference["agent"][key]
+        if wall_time_from_reference:   # T1: delayed scripts run under the agent's wall-time cap
+            agent["max_wall_time_s"] = reference["agent"]["max_wall_time_s"]
     return ExperimentConfig.model_validate({
-        "name": f"scripted-control-{backend}-{population.lower()}-s{seed}", "challenge": "phantom_001",
+        "name": name or f"scripted-control-{backend}-{population.lower()}-s{seed}", "challenge": "phantom_001",
         "variants": [DEPLOYMENT], "repetitions": 1, "seed": 1000 + seed, "shuffle_variants": False,
         "environment": environment, "agent": agent,
         "provider": ProviderConfig(name="scripted", model=f"control-{population.lower()}", script=steps).model_dump(),

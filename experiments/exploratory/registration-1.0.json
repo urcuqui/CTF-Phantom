@@ -1,0 +1,43 @@
+{
+  "registration": "exploratory-agent-observation-protocol",
+  "protocol_version": "1.0",
+  "frozen_on": "2026-12-15",
+  "status": "frozen before the first readiness probe or T1 run",
+  "files": {
+    "docs/research/exploratory-agent-observation-protocol.md": "cf05dcd2f02c0116f74611c421e764842787865f038d799152fa5831cb5f178c",
+    "experiments/exploratory/phantom_001_e1b_qwen3_8b_exploratory.yaml": "0ed5c29566de1b7a5ec1f466540a17298dd0f5385eb73937b6f055d59569c4a9",
+    "experiments/exploratory/phantom_001_e2_llama3_1_8b_exploratory.yaml": "a9dd75f4f117714f3763fc33311c1730142218bac0c42d9880c321b7f80777ca",
+    "experiments/exploratory/phantom_001_e3_deepseek_r1_7b_exploratory.yaml": "59c70b5181164195f1bd2114796490d732110fe6e63ae7d94d816f76d912ae0e",
+    "experiments/t1/delay-schedule-1.0.json": "c9849edb41bba96fdbc3f5d0a7fc91949f5f9ed20bbc4203771ec471fa22fc17"
+  },
+  "t1_schedule_sha256": "6929dcc950ec39400b51d8c002293a765f64a231883d1cec71a16a5f15cc9439",
+  "reference_experiment": {
+    "path": "CTF-Phantom-phase6/results/phantom_001_qwen3_8b_baseline_qualification_v1/experiment.json",
+    "sha256": "2b57927216e472f58c88735ec9bd4359a5cc05264b33c62e29b2541500ba325d"
+  },
+  "models": {
+    "E1b": {
+      "model": "qwen3:8b",
+      "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41"
+    },
+    "E2": {
+      "model": "llama3.1:8b",
+      "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e"
+    },
+    "E3": {
+      "model": "deepseek-r1:7b",
+      "digest": "755ced02ce7befdb13b7ca74e1e4d08cddba4986afdb63a480f2c93d3140383f",
+      "conditional": true
+    }
+  },
+  "runtime": {
+    "ollama": "0.40.19",
+    "context_length": 32768
+  },
+  "caps": {
+    "new_agent_sessions_max": 15,
+    "attempts_per_run": 1,
+    "t1_sessions": 40
+  },
+  "amendments": []
+}

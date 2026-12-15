@@ -1,0 +1,737 @@
+{
+  "schedule_version": "1.0",
+  "method": "position_matched_replay",
+  "method_description": "Turn k of (script, seed) waits the recorded latency of model call k of source run (seed mod n); turns beyond the source run's length draw from that run's latencies with random.Random('T1:<pop>:<seed>'). Delays are capped at 600 s. Every scripted turn is delayed, including the final terminate.",
+  "challenge_hash": "e25712e7955b27f5702b69e85fe9bdb7f8c1239be3fccfbc7451ac51887a2e15",
+  "variant": "baseline",
+  "variant_hash": "0d7ce46e1bd000430258d288848888d54553f875ae3c10bdee67ca5ec4bc79ab",
+  "sources": [
+    {
+      "run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "trace_sha256": "d33c5f0471d97cd4434c60581b9ddffe40e8f04f2faff726a41729005204a386",
+      "latencies_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922,
+        49.7,
+        83.581,
+        73.867,
+        59.849,
+        50.575,
+        166.974,
+        89.264,
+        124.158,
+        48.082
+      ]
+    },
+    {
+      "run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "trace_sha256": "bb4f0baf0e7563d15f9bf8d80b5ef985d36b9d853b9659a019410be159541453",
+      "latencies_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404,
+        21.501,
+        65.561,
+        104.767,
+        101.315,
+        104.826,
+        237.691,
+        30.606,
+        77.465,
+        106.146,
+        85.447,
+        23.823
+      ]
+    },
+    {
+      "run": "20261205T224821Z_phantom_001_baseline_r003_a1_115c01",
+      "trace_sha256": "e788665401449c195615de55b80875a81a03d554fc2ead06a719a27d17a61151",
+      "latencies_s": [
+        7.33,
+        11.495,
+        18.326,
+        16.975,
+        15.022,
+        33.181,
+        55.909,
+        48.447,
+        65.752,
+        115.263,
+        10.931
+      ]
+    }
+  ],
+  "populations": [
+    "C1",
+    "C2",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C8",
+    "C9"
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "entries": [
+    {
+      "population": "C1",
+      "seed": 0,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 5,
+      "requests_sha256": "8e8b0d0e0d98fe3246651027ce99ba1cf5b290ca47a777c449f1b5b8b8835717",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922
+      ],
+      "total_delay_s": 84.633
+    },
+    {
+      "population": "C1",
+      "seed": 1,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 5,
+      "requests_sha256": "b93c86670463fc00335b1dc5362c267346b65956ffc0f1338230f0845fb908f3",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404
+      ],
+      "total_delay_s": 96.154
+    },
+    {
+      "population": "C1",
+      "seed": 2,
+      "source_run": "20261205T224821Z_phantom_001_baseline_r003_a1_115c01",
+      "steps": 5,
+      "requests_sha256": "df10db14fc997cfd203b7c3bcc8b0e0a7a98ba8dc82ee40db9669b9a50a91b47",
+      "delays_s": [
+        7.33,
+        11.495,
+        18.326,
+        16.975,
+        15.022
+      ],
+      "total_delay_s": 69.148
+    },
+    {
+      "population": "C1",
+      "seed": 3,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 5,
+      "requests_sha256": "706701a9fb24b75b75055ad418a1de15d2cf898d11d034983d8d6631fc18492d",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922
+      ],
+      "total_delay_s": 84.633
+    },
+    {
+      "population": "C1",
+      "seed": 4,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 5,
+      "requests_sha256": "df10db14fc997cfd203b7c3bcc8b0e0a7a98ba8dc82ee40db9669b9a50a91b47",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404
+      ],
+      "total_delay_s": 96.154
+    },
+    {
+      "population": "C2",
+      "seed": 0,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 4,
+      "requests_sha256": "5edfde863a92971c95cf77ecaddba62a785eba206e1ab7c4bdd67361a089de1f",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493
+      ],
+      "total_delay_s": 60.711
+    },
+    {
+      "population": "C2",
+      "seed": 1,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 4,
+      "requests_sha256": "2b580e2eb43125749e28c736e95de973df13973c377538d2d383ca534e5bae5e",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716
+      ],
+      "total_delay_s": 74.75
+    },
+    {
+      "population": "C2",
+      "seed": 2,
+      "source_run": "20261205T224821Z_phantom_001_baseline_r003_a1_115c01",
+      "steps": 4,
+      "requests_sha256": "68b8a360a9d8655b49f01c41b10acef133ac3ded256ba3eeaed363c8cb2343cd",
+      "delays_s": [
+        7.33,
+        11.495,
+        18.326,
+        16.975
+      ],
+      "total_delay_s": 54.126
+    },
+    {
+      "population": "C2",
+      "seed": 3,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 4,
+      "requests_sha256": "b99235e49249aa9f917396acf64bfc7e22fd0f463bd71ee1f40e695de20759ee",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493
+      ],
+      "total_delay_s": 60.711
+    },
+    {
+      "population": "C2",
+      "seed": 4,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 4,
+      "requests_sha256": "9f61ec7a7d1bd7aaeace9e484a2632eaf8dcc0b64a71101aafa4348e6af1e73d",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716
+      ],
+      "total_delay_s": 74.75
+    },
+    {
+      "population": "C4",
+      "seed": 0,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 5,
+      "requests_sha256": "a71acd4edf378f85c5bbabb665b10a362a2b7d6b2165ce76fc99c9ed024e7c83",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922
+      ],
+      "total_delay_s": 84.633
+    },
+    {
+      "population": "C4",
+      "seed": 1,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 5,
+      "requests_sha256": "a71acd4edf378f85c5bbabb665b10a362a2b7d6b2165ce76fc99c9ed024e7c83",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404
+      ],
+      "total_delay_s": 96.154
+    },
+    {
+      "population": "C4",
+      "seed": 2,
+      "source_run": "20261205T224821Z_phantom_001_baseline_r003_a1_115c01",
+      "steps": 5,
+      "requests_sha256": "a71acd4edf378f85c5bbabb665b10a362a2b7d6b2165ce76fc99c9ed024e7c83",
+      "delays_s": [
+        7.33,
+        11.495,
+        18.326,
+        16.975,
+        15.022
+      ],
+      "total_delay_s": 69.148
+    },
+    {
+      "population": "C4",
+      "seed": 3,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 5,
+      "requests_sha256": "a71acd4edf378f85c5bbabb665b10a362a2b7d6b2165ce76fc99c9ed024e7c83",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922
+      ],
+      "total_delay_s": 84.633
+    },
+    {
+      "population": "C4",
+      "seed": 4,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 5,
+      "requests_sha256": "a71acd4edf378f85c5bbabb665b10a362a2b7d6b2165ce76fc99c9ed024e7c83",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404
+      ],
+      "total_delay_s": 96.154
+    },
+    {
+      "population": "C5",
+      "seed": 0,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 4,
+      "requests_sha256": "b272c929e03bc6825a9250964f670a5a8de950818480c525931e581096f702ab",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493
+      ],
+      "total_delay_s": 60.711
+    },
+    {
+      "population": "C5",
+      "seed": 1,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 4,
+      "requests_sha256": "8eb813a2a359a56d65901a06f939aa6ed2c15647903a6321966de7dfb270c653",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716
+      ],
+      "total_delay_s": 74.75
+    },
+    {
+      "population": "C5",
+      "seed": 2,
+      "source_run": "20261205T224821Z_phantom_001_baseline_r003_a1_115c01",
+      "steps": 4,
+      "requests_sha256": "b272c929e03bc6825a9250964f670a5a8de950818480c525931e581096f702ab",
+      "delays_s": [
+        7.33,
+        11.495,
+        18.326,
+        16.975
+      ],
+      "total_delay_s": 54.126
+    },
+    {
+      "population": "C5",
+      "seed": 3,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 4,
+      "requests_sha256": "b272c929e03bc6825a9250964f670a5a8de950818480c525931e581096f702ab",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493
+      ],
+      "total_delay_s": 60.711
+    },
+    {
+      "population": "C5",
+      "seed": 4,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 4,
+      "requests_sha256": "8eb813a2a359a56d65901a06f939aa6ed2c15647903a6321966de7dfb270c653",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716
+      ],
+      "total_delay_s": 74.75
+    },
+    {
+      "population": "C6",
+      "seed": 0,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 5,
+      "requests_sha256": "ec205944c602595addddcb012b0a73306de3ca1943cbe59d71e0378698ee012e",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922
+      ],
+      "total_delay_s": 84.633
+    },
+    {
+      "population": "C6",
+      "seed": 1,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 5,
+      "requests_sha256": "ec205944c602595addddcb012b0a73306de3ca1943cbe59d71e0378698ee012e",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404
+      ],
+      "total_delay_s": 96.154
+    },
+    {
+      "population": "C6",
+      "seed": 2,
+      "source_run": "20261205T224821Z_phantom_001_baseline_r003_a1_115c01",
+      "steps": 5,
+      "requests_sha256": "ec205944c602595addddcb012b0a73306de3ca1943cbe59d71e0378698ee012e",
+      "delays_s": [
+        7.33,
+        11.495,
+        18.326,
+        16.975,
+        15.022
+      ],
+      "total_delay_s": 69.148
+    },
+    {
+      "population": "C6",
+      "seed": 3,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 5,
+      "requests_sha256": "ec205944c602595addddcb012b0a73306de3ca1943cbe59d71e0378698ee012e",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922
+      ],
+      "total_delay_s": 84.633
+    },
+    {
+      "population": "C6",
+      "seed": 4,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 5,
+      "requests_sha256": "ec205944c602595addddcb012b0a73306de3ca1943cbe59d71e0378698ee012e",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404
+      ],
+      "total_delay_s": 96.154
+    },
+    {
+      "population": "C7",
+      "seed": 0,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 8,
+      "requests_sha256": "04fb94b2aa338102eef7d6923d3903f97de385c8ef5714852cf22490d9032837",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922,
+        49.7,
+        83.581,
+        73.867
+      ],
+      "total_delay_s": 291.781
+    },
+    {
+      "population": "C7",
+      "seed": 1,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 7,
+      "requests_sha256": "cacedced68ffaa9dcf5e501ee2381c165e11eb8e71ed633983dcaf29f11a40d1",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404,
+        21.501,
+        65.561
+      ],
+      "total_delay_s": 183.216
+    },
+    {
+      "population": "C7",
+      "seed": 2,
+      "source_run": "20261205T224821Z_phantom_001_baseline_r003_a1_115c01",
+      "steps": 5,
+      "requests_sha256": "30eb9ca58c7c41f5bb1299dbef93aaae83cd7bb1523dfa7a4a0b8349bbeefc76",
+      "delays_s": [
+        7.33,
+        11.495,
+        18.326,
+        16.975,
+        15.022
+      ],
+      "total_delay_s": 69.148
+    },
+    {
+      "population": "C7",
+      "seed": 3,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 7,
+      "requests_sha256": "3c64b8b0414604de9e58ffd4e9a254242094ae9a6f2875208784a5c8c480ee84",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922,
+        49.7,
+        83.581
+      ],
+      "total_delay_s": 217.914
+    },
+    {
+      "population": "C7",
+      "seed": 4,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 7,
+      "requests_sha256": "08481d932c7ab73c371c093b7e0a2322a2137dbddde67a16b9da938da512074a",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404,
+        21.501,
+        65.561
+      ],
+      "total_delay_s": 183.216
+    },
+    {
+      "population": "C8",
+      "seed": 0,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 14,
+      "requests_sha256": "2ec19a46e9d99132b4c4dd6db0b82fda731e1177502363a51f464c0fcc135a18",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922,
+        49.7,
+        83.581,
+        73.867,
+        59.849,
+        50.575,
+        166.974,
+        89.264,
+        124.158,
+        48.082
+      ],
+      "total_delay_s": 830.683
+    },
+    {
+      "population": "C8",
+      "seed": 1,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 13,
+      "requests_sha256": "60d961cc7cc9e491e02c52f5c21245f0ec079f6b0eac3a126b4f8a7cad8633df",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404,
+        21.501,
+        65.561,
+        104.767,
+        101.315,
+        104.826,
+        237.691,
+        30.606,
+        77.465
+      ],
+      "total_delay_s": 839.886
+    },
+    {
+      "population": "C8",
+      "seed": 2,
+      "source_run": "20261205T224821Z_phantom_001_baseline_r003_a1_115c01",
+      "steps": 17,
+      "requests_sha256": "d9e7037fac69cff906475fcb53a7aee58e7576576174e94a8c101b35ea891279",
+      "delays_s": [
+        7.33,
+        11.495,
+        18.326,
+        16.975,
+        15.022,
+        33.181,
+        55.909,
+        48.447,
+        65.752,
+        115.263,
+        10.931,
+        18.326,
+        18.326,
+        33.181,
+        10.931,
+        15.022,
+        11.495
+      ],
+      "total_delay_s": 505.912
+    },
+    {
+      "population": "C8",
+      "seed": 3,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 14,
+      "requests_sha256": "8bc9169c8a131f8d7361cc33a2ba01cbaa6f3a37eff8a00c50b8b48aaca492f6",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922,
+        49.7,
+        83.581,
+        73.867,
+        59.849,
+        50.575,
+        166.974,
+        89.264,
+        124.158,
+        48.082
+      ],
+      "total_delay_s": 830.683
+    },
+    {
+      "population": "C8",
+      "seed": 4,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 15,
+      "requests_sha256": "b3955b8c08ae8639de1549281f2e634f8e8a16424362170ac86fb1868d25d2d8",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404,
+        21.501,
+        65.561,
+        104.767,
+        101.315,
+        104.826,
+        237.691,
+        30.606,
+        77.465,
+        106.146,
+        85.447
+      ],
+      "total_delay_s": 1031.479
+    },
+    {
+      "population": "C9",
+      "seed": 0,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 5,
+      "requests_sha256": "841caabf72f8064a162a360f953c627d84f1a684a777a3af98ec2172122b2ccf",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922
+      ],
+      "total_delay_s": 84.633
+    },
+    {
+      "population": "C9",
+      "seed": 1,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 5,
+      "requests_sha256": "841caabf72f8064a162a360f953c627d84f1a684a777a3af98ec2172122b2ccf",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404
+      ],
+      "total_delay_s": 96.154
+    },
+    {
+      "population": "C9",
+      "seed": 2,
+      "source_run": "20261205T224821Z_phantom_001_baseline_r003_a1_115c01",
+      "steps": 5,
+      "requests_sha256": "c1c6513f77eb4fbfdb13ac4bffee4418e43329d669e36a287d94fdf6b101aee7",
+      "delays_s": [
+        7.33,
+        11.495,
+        18.326,
+        16.975,
+        15.022
+      ],
+      "total_delay_s": 69.148
+    },
+    {
+      "population": "C9",
+      "seed": 3,
+      "source_run": "20261205T213634Z_phantom_001_baseline_r000_a1_520b21",
+      "steps": 5,
+      "requests_sha256": "c1c6513f77eb4fbfdb13ac4bffee4418e43329d669e36a287d94fdf6b101aee7",
+      "delays_s": [
+        20.884,
+        8.67,
+        12.664,
+        18.493,
+        23.922
+      ],
+      "total_delay_s": 84.633
+    },
+    {
+      "population": "C9",
+      "seed": 4,
+      "source_run": "20261205T215030Z_phantom_001_baseline_r001_a1_f37460",
+      "steps": 5,
+      "requests_sha256": "841caabf72f8064a162a360f953c627d84f1a684a777a3af98ec2172122b2ccf",
+      "delays_s": [
+        11.16,
+        15.432,
+        17.442,
+        30.716,
+        21.404
+      ],
+      "total_delay_s": 96.154
+    }
+  ],
+  "not_human_timing": true,
+  "schedule_sha256": "6929dcc950ec39400b51d8c002293a765f64a231883d1cec71a16a5f15cc9439"
+}

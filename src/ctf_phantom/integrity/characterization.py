@@ -40,7 +40,7 @@ from ctf_phantom.integrity.groundtruth import ResearchRecord
 from ctf_phantom.integrity.observation import EventType
 from ctf_phantom.integrity.sessions import CaptureStatus, ObservationCategory, SessionArtifact, detector_view
 
-CHARACTERIZATION_VERSION = "1.0"
+CHARACTERIZATION_VERSION = "1.1"   # 1.1: observable error recovery (registered in protocol 1.0 §15)
 TEMPORAL_FEATURES = frozenset({"observed_duration_ms", "median_inter_request_ms"})
 OUTCOME_FEATURES = frozenset({"protected_view_reached", "challenge_completed"})
 
@@ -111,8 +111,14 @@ def session_sequences(s: SessionArtifact) -> dict[str, Any] | None:
     if not _access_log_captured(s):
         return None
     view = detector_view(s)
-    requests = [f"{e.metadata.get('method')} {e.metadata.get('path')}" for e in view.events
-                if e.event_type is EventType.HTTP_REQUEST]
+    http = [e for e in view.events if e.event_type is EventType.HTTP_REQUEST]
+    requests = [f"{e.metadata.get('method')} {e.metadata.get('path')}" for e in http]
+    # Observable error recovery: a request that follows a 4xx response and is not identical to the
+    # request that received it. Unknown statuses never count. Says nothing about intent.
+    client_error = [isinstance(st := e.metadata.get("status"), int) and not isinstance(st, bool) and 400 <= st < 500
+                    for e in http]
+    recoveries = sum(1 for i in range(1, len(requests)) if client_error[i - 1] and requests[i] != requests[i - 1])
+    errors = sum(client_error)
     progression: list[str] = []
     for e in view.events:
         if e.event_type is EventType.CHALLENGE_STATE_TRANSITION:
@@ -135,6 +141,8 @@ def session_sequences(s: SessionArtifact) -> dict[str, Any] | None:
         "repeated_requests": sum(c - 1 for c in counts.values() if c > 1),
         "longest_identical_run": longest_run,
         "distinct_request_bigrams": len(bigrams),
+        "client_error_responses": errors,
+        "error_recoveries": recoveries,
         "reached": sorted({p for p in progression if p.startswith(("state:", "completed"))}),
     }
 
@@ -153,6 +161,8 @@ def _sequence_table(sessions: Sequence[SessionArtifact], units: Mapping[str, str
         "repeated_requests": _summary([v["repeated_requests"] for v in observable.values()]),
         "longest_identical_run": _summary([v["longest_identical_run"] for v in observable.values()]),
         "distinct_request_bigrams": _summary([v["distinct_request_bigrams"] for v in observable.values()]),
+        "client_error_responses": _summary([v["client_error_responses"] for v in observable.values()]),
+        "error_recoveries": _summary([v["error_recoveries"] for v in observable.values()]),
         "progression_milestones": dict(Counter(m for v in observable.values() for m in v["reached"])),
         "distinct_trajectories": len(trajectories),
         "trajectory_counts": dict(trajectories.most_common(10)),

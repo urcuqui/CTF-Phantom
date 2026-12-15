@@ -284,6 +284,38 @@ def dataset_characterize(
         console.print(table)
 
 
+@dataset_app.command("paired")
+def dataset_paired(
+    manifest_a: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="Scripted-control dataset A.")],
+    manifest_b: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="Scripted-control dataset B.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output.")] = False,
+) -> None:
+    """Paired scripted controls: the same script and seed in two datasets (backend or timing sensitivity).
+
+    Pairs are matched by script and seed from the research records. A deterministic script issues the
+    same requests in both, so a feature difference is caused by the condition that differs (backend,
+    delays, host), not by behaviour. Exit 9 if a manifest is invalid."""
+    from ctf_phantom.integrity.characterization import backend_sensitivity
+
+    sides = []
+    for manifest in (manifest_a, manifest_b):
+        sessions, records, _ = _load_cohorts([manifest])
+        sides.append((sessions, records))
+    data = backend_sensitivity(sides[0], sides[1])
+    if as_json:
+        _emit(data, True)
+        return
+    console.print(f"pairs: {data['pairs']}; identical request sequences: {data['identical_request_sequences']}")
+    table = Table(title="per feature (B minus A)")
+    for col in ("feature", "kind", "compared", "identical", "median diff", "min", "max"):
+        table.add_column(col)
+    for name, f in data["features"].items():
+        d = f["difference_b_minus_a"]
+        table.add_row(name, f["kind"], str(f["compared"]), str(f["identical"]), str(d["median"]), str(d["min"]),
+                      str(d["max"]))
+    console.print(table)
+
+
 @dataset_app.command("diagnose")
 def dataset_diagnose(
     manifests: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, readable=True,

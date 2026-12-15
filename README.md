@@ -101,6 +101,9 @@ and call no provider. See [detection-framework.md](docs/detection-framework.md) 
 | `ctf-phantom dataset diagnose <manifest>...` | Observation diagnostics: coverage, timing, capture errors, feature availability, and comparability by dimension (schema, instrumentation, coverage, conditions, backend, features, units, timing integrity) with a verdict per analysis (data quality, not evidence about solvers) |
 | `ctf-phantom dataset characterize <manifest>...` | Stage I3a descriptive characterisation: feature distributions over sessions and independent units, temporal versus non-temporal, candidate sequence representations (no thresholds, no classifier) |
 | `python -m ctf_phantom.scripted_cohort --out <dir> [--backend docker --match-images <experiment.json>]` | Scripted controls through the runner; on Docker it reuses the reference experiment's images, verified by content ID (no pull, no build) |
+| `ctf-phantom dataset paired <manifest_a> <manifest_b>` | Paired scripted controls (same script and seed in two datasets): backend or timing sensitivity per feature, and identical request sequences |
+| `python -m ctf_phantom.latency_matched schedule\|run\|export ...` | T1 latency-matched scripted controls: freeze a delay schedule from recorded model latencies, replay the Docker scripts with it, export one dataset (not human timing) |
+| `ctf-phantom run --config <cfg> --match-images <experiment.json>` | Run on a reference experiment's local images, verified by content ID (no pull, no build; Docker only) |
 | `python -m ctf_phantom.evaluation.timing_decomposition <experiment_dir>` | Research-only: share of an agent's interaction window spent in model inference |
 | `ctf-phantom session verify <artifact> --trace <trace> --key-file <key>` | Check a session artifact against its source trace (provenance hashes, exact re-collection) |
 | `ctf-phantom session validate <artifact>` | Validate a platform-observable session artifact: schema, redaction, oracle separation, consistency |
@@ -300,7 +303,7 @@ dry run, and evaluator regression tests (golden v2 traces and frozen v1 traces).
 * [CTF agent detection protocol (draft)](docs/research/ctf-agent-detection-protocol.md) · [Participant study protocol (draft, needs ethics review)](docs/research/participant-study-protocol.md)
 * [Phantom Integrity Studio design](docs/integrity-studio.md)
 * [Stage I2: controlled behavioural observation](docs/research/integrity-i2-controlled-observation.md) · [I2 instrumentation parity (collector 2.0)](docs/research/integrity-i2-instrumentation-parity.md)
-* [Evidence categories and cohorts](docs/research/cohort-definitions.md) · [Exploratory agent observation protocol (draft 0.2)](docs/research/exploratory-agent-observation-protocol.md)
+* [Evidence categories and cohorts](docs/research/cohort-definitions.md) · [Exploratory agent observation protocol (frozen 1.0)](docs/research/exploratory-agent-observation-protocol.md)
 * [Stage I3a: behavioural characterisation](docs/research/integrity-i3a-behavioural-characterization.md) · [Human baseline prerequisites](docs/research/human-baseline-prerequisites.md)
 * [Stage I1 scientific correctness review](docs/research/integrity-i1-scientific-review.md)
 * [Phase 7a scripted-control dataset](docs/research/phase7a-scripted-control-dataset.md)

@@ -91,7 +91,7 @@ also needs:
 ## 6. Qualified and exploratory cohorts (2026-12-15)
 
 The project owner approved a separate **exploratory agent cohort**
-([cohort definitions](cohort-definitions.md), [draft protocol](exploratory-agent-observation-protocol.md)).
+([cohort definitions](cohort-definitions.md), [exploratory protocol 1.0](exploratory-agent-observation-protocol.md)).
 It covers agent configurations that engage autonomously but have not met Phase 6, such as
 qwen3:8b at 2/5.
 

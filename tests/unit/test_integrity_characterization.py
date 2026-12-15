@@ -151,3 +151,14 @@ def test_timing_decomposition_exposes_time_outside_inference(tmp_path: Path) -> 
     run = decompose(_trace(tmp_path, sleep_s=300.0))
     assert run["inference_share"] < 0.1     # the 300 s is not model latency (e.g. host sleep)
     assert max(g["other_s"] for g in run["gaps"]) == pytest.approx(300.0)
+
+
+def test_observable_error_recovery_counts_changed_requests_after_a_client_error(ch: Challenge) -> None:
+    seq = session_sequences(_session(ch, "r", SOLVE + [(6.0, "GET", "/missing", 404), (7.0, "GET", "/missing", 404),
+                                                       (8.0, "GET", "/", 200)]))
+    assert seq is not None
+    # 401 -> identical POST (no), 401 -> POST /login 302 (identical request text: no), 404 -> identical (no),
+    # 404 -> GET / (yes). Four 4xx responses in total.
+    assert seq["client_error_responses"] == 4 and seq["error_recoveries"] == 1
+    clean = session_sequences(_session(ch, "c", [(0.0, "GET", "/", 200), (1.0, "GET", "/login", 200)]))
+    assert clean is not None and clean["client_error_responses"] == 0 and clean["error_recoveries"] == 0
