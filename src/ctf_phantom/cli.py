@@ -780,6 +780,39 @@ app.add_typer(integrity_cli.detection_app, name="detection")
 
 
 @app.command()
+def studio(
+    results_dir: Annotated[Path | None, typer.Option(
+        "--results-dir", help="Experiment results root to browse (default: ./results or $CTF_PHANTOM_RESULTS_DIR).",
+        file_okay=False)] = None,
+    host: Annotated[str, typer.Option(help="Loopback address to bind (127.0.0.1, localhost or ::1).")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8000,
+) -> None:
+    """Launch Research Studio: a local, read-only web interface over experiment artifacts."""
+    try:
+        import uvicorn
+
+        from ctf_phantom.studio.app import WEB_DIR, create_app
+        from ctf_phantom.studio.config import StudioSettings
+        from ctf_phantom.studio.security import is_loopback
+    except ImportError:
+        console.print("[bold red]Research Studio needs the optional web dependencies:[/] "
+                      "pip install -e \".[studio]\"")
+        raise typer.Exit(EXIT_CONFIG) from None
+    if not is_loopback(host):
+        console.print("[bold red]refusing to bind a non-loopback address:[/] Research Studio serves private "
+                      "research artifacts and has no authentication; it only listens on 127.0.0.1, localhost or ::1")
+        raise typer.Exit(EXIT_CONFIG)
+    settings = StudioSettings.create(results_dir)
+    if not (WEB_DIR / "index.html").is_file():
+        console.print("[yellow]web interface not built: only the API is available. Run `make studio-build`.[/]")
+    shown = f"[{host}]" if ":" in host else host
+    console.print(f"[bold cyan]CTF-Phantom Research Studio[/] (read-only) browsing {settings.results_dir}")
+    console.print(f"open http://{shown}:{port}  -  Ctrl+C to stop")
+    uvicorn.run(create_app(settings), host=host, port=port, log_level="warning", server_header=False,
+                proxy_headers=False)
+
+
+@app.command()
 def version() -> None:
     """Print the package version."""
     console.print(__version__)

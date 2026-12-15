@@ -23,6 +23,7 @@ dependencies = [
 anthropic = ["anthropic>=0.60"]
 openai = ["openai>=1.40"]
 all = ["anthropic>=0.60", "openai>=1.40"]
+studio = ["fastapi>=0.115", "uvicorn>=0.30"]
 dev = ["pytest>=8.2", "pytest-cov>=5.0", "mypy>=1.10", "ruff>=0.5", "types-PyYAML"]
 
 [project.scripts]

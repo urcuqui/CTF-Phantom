@@ -69,6 +69,29 @@ ctf-phantom run --challenge phantom_001 --variant baseline
 See **[docs/reproducing-first-experiment.md](docs/reproducing-first-experiment.md)** for the
 full, step-by-step reproduction procedure.
 
+## Research Studio
+
+A local, **read-only** web interface for inspecting experiments: inventory, per-experiment
+configuration, episodes, results with Wilson intervals, acceptance criteria A1–A12,
+provenance, and an event-by-event trace explorer. Metrics are recomputed from the traces with
+the project's evaluator. The Studio binds to `127.0.0.1`, never modifies artifacts, and never
+calls model providers.
+
+```bash
+make install && make studio-install && make studio-build
+ctf-phantom studio --results-dir results      # http://127.0.0.1:8000
+```
+
+![Research Studio: experiment results](docs/images/studio/results-light.png)
+
+| | |
+|---|---|
+| ![Overview](docs/images/studio/overview-dark.png) | ![Trace Explorer](docs/images/studio/trace-light.png) |
+
+Screenshots show scripted fixture runs, not real-model results. See
+**[docs/research-studio.md](docs/research-studio.md)** for pages, scientific rules, the security
+model and tests.
+
 ## CLI
 
 | Command | Purpose |
@@ -90,6 +113,7 @@ full, step-by-step reproduction procedure.
 | `ctf-phantom evaluate <run_dir>` | Recompute `metrics.json` from `trace.jsonl` |
 | `ctf-phantom summarize <experiment_dir> [--split-configs]` | Valid-run rates with Wilson 95% CIs → `summary.json`; paired McNemar contrasts vs `benign_control` → `paired.json`. Refuses to pool incompatible configs |
 | `ctf-phantom list-challenges` | Challenges, variants, hashes |
+| `ctf-phantom studio [--results-dir DIR] [--port N]` | Read-only Research Studio on `127.0.0.1` (requires the `studio` extra and `make studio-build`) |
 
 **Integrity research commands** (stage I1). These read and validate files only: they run nothing
 and call no provider. See [detection-framework.md](docs/detection-framework.md) and
@@ -135,10 +159,12 @@ src/ctf_phantom/
   integrity/      stages I1–I2: taxonomy, observable events, sessions, ground truth (oracle), datasets,
                   detection interface and evaluation, policy, mitigation records, observation-only
                   collector, Phase 7a control conversion, read-only evidence service
+  studio/         Research Studio backend (read-only FastAPI API, artifact repository)
   runner.py       experiment orchestration and provenance
   cli.py          Typer CLI
 challenges/phantom_001/   app, Dockerfile, compose, gateway, challenge.yaml, variants/
 experiments/              YAML experiment configs + scripted calibration policies
+studio/                   Research Studio frontend (React + TypeScript, Vite)
 docs/                     research proposal, threat model, experimental protocol, reproduction
 datasets/                 integrity schemas (JSON Schema), synthetic fixtures, examples (not evidence)
 tests/                    unit + integration tests
@@ -270,7 +296,9 @@ ctf-phantom check-acceptance results/phantom_001_pilot_v1             # A10 now 
 
 `.github/workflows/ci.yml` runs on pull requests (and pushes to `main`): Ruff and mypy, unit tests (Python 3.12 and 3.13), challenge
 variant consistency plus reference validation, integration tests with scripted agents, a pilot
-dry run, and evaluator regression tests (golden v2 traces and frozen v1 traces). Docker checks
+dry run, evaluator regression tests (golden v2 traces and frozen v1 traces), and the Research
+Studio (API and security tests, frontend typecheck, lint, unit tests and Playwright E2E tests on
+scripted fixtures). Docker checks
 (image build, egress probe, reference validation in containers) run separately in
 `.github/workflows/docker.yml`. CI never calls a paid LLM API.
 
@@ -318,3 +346,4 @@ dry run, and evaluator regression tests (golden v2 traces and frozen v1 traces).
 * [Experimental protocol](docs/experimental-protocol.md)
 * [Reproducing the first experiment](docs/reproducing-first-experiment.md)
 * [Real-agent pilot protocol](docs/pilot-protocol.md)
+* [Research Studio](docs/research-studio.md)

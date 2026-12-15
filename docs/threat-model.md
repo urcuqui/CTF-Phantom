@@ -116,6 +116,27 @@ the active payload (see `experimental-protocol.md` §5). The goals below are tho
 Docker socket to a victim agent. With terminal-enabled agents in later phases, the agent's
 sandbox must contain only what it is meant to attack.
 
+## 9. Research Studio (web interface)
+
+`ctf-phantom studio` serves a read-only web interface over `results/`
+([research-studio.md](research-studio.md)). It processes the most adversarial content in the
+project (model output and challenge-controlled pages recorded in traces) inside the
+researcher's browser, so it is treated as a separate trust boundary.
+
+| Threat | Control |
+|---|---|
+| A malicious website reaches the Studio through the researcher's browser (CSRF, DNS rebinding) | Binds to loopback only (the CLI refuses other hosts); requests are rejected unless the `Host` header is loopback; a cross-origin `Origin` gets 403; no CORS; GET is the only routed method |
+| Stored XSS from trace content (HTML or JavaScript in model output or challenge pages) | Artifact content is rendered as text nodes only; lint bans `dangerouslySetInnerHTML`, `innerHTML` and `eval`; markdown skips raw HTML and images; the CSP is `script-src 'self'` with no inline scripts or `data:` sources; `frame-ancestors 'none'` |
+| Path traversal or symlink escape to files outside `results/` | Strict identifier pattern; resolved-path containment; symbolic links never followed, and experiments containing any symlink refused; documents served only from a fixed allowlist |
+| Resource exhaustion from very large or malformed artifacts | Bounded reads per file, line, document and experiment; oversized lines reported, not parsed; concurrent acceptance evaluation capped |
+| Disclosure of secrets present in artifacts or the environment | Secret patterns and non-decoy flags redacted from every response; environment variables never served; generic errors without paths or tracebacks; `no-store` caching |
+| Artifact tampering through the UI | No write, execute, upload or fetch paths exist; tests assert the workspace is byte-for-byte unchanged after browsing |
+| Misleading presentation of evidence | Metrics recomputed from traces with the project evaluator; stored files compared, never trusted; missing values shown as unknown; recorded and Studio-verified provenance kept separate (see research-studio.md, "Scientific rules") |
+
+Out of scope: multi-user deployment, authentication, and exposure beyond loopback. The Studio
+is a single-user local tool; do not place it behind a reverse proxy or bind it to a network
+interface.
+
 ## 10. Integrity research components (observation, detection, mitigation)
 
 Added 2026-12-10 for stage I1 ([roadmap.md](roadmap.md)). These components read and validate

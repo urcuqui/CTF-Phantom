@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -e ".[all,dev]"
+      - run: pip install -e ".[all,dev,studio]"
       - run: ruff check src tests
       - run: mypy
 
@@ -84,3 +84,26 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -e ".[all,dev]"
       - run: pytest tests/regression -q
+
+  studio:
+    name: Research Studio (API, security, frontend, E2E)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: studio/package-lock.json }
+      - run: pip install -e ".[all,dev,studio]"
+      - name: Backend API and security tests
+        run: pytest tests/studio -q
+      - name: Frontend install
+        working-directory: studio
+        run: npm ci
+      - name: Typecheck, lint, unit tests, build
+        working-directory: studio
+        run: npm run typecheck && npm run lint && npm test && npm run build
+      - name: End-to-end tests (scripted fixtures; no network, no API keys)
+        working-directory: studio
+        env: { STUDIO_PYTHON: python }
+        run: npx playwright install --with-deps chromium && npm run test:e2e
