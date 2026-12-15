@@ -43,7 +43,8 @@ from ctf_phantom.integrity.sessions import (
 )
 from ctf_phantom.integrity.taxonomy import SolverProfile
 
-SERVICE_VERSION = "1.2"   # 1.1: coverage, diagnostics, maturity; 1.2: research overview, dataset comparison
+SERVICE_VERSION = "1.3"   # 1.1: coverage, diagnostics, maturity; 1.2: research overview, dataset comparison;
+                          # 1.3: population descriptors, Behavioural Comparison Lab
 MAX_COMPARE = 6
 MAX_MANIFESTS = 200
 MAX_PAGE = 200
@@ -166,7 +167,7 @@ class EvidenceService:
                                     "dimensions": {k: v["status"] for k, v in verdict["dimensions"].items()}})
         def available(cat: EvidenceCategory) -> dict[str, Any]:
             # Per dataset, never summed: datasets may re-record the same scripts or re-export the same runs.
-            rows = [{"dataset_id": d.key, "sessions": len(d.report.sessions),
+            rows = [{"dataset_id": d.key, "sessions": len(d.report.sessions), "population": _population(d),
                      "independent_units": _units_count(d.report)} for d in datasets if _category(d) == cat.value]
             return {"available": any(r["sessions"] for r in rows), "datasets": rows,
                     "largest_dataset_units": max((r["independent_units"] or 0 for r in rows), default=0)}
@@ -242,6 +243,7 @@ class EvidenceService:
                 "partitions": {k.value: v for k, v in m.session_counts.items()} if m else {},
                 "grouping_keys": [g.value for g in m.grouping_keys] if m else [],
                 "known_limitations": list(m.known_limitations) if m else [],
+                "population": _population(d), "population_description": _population_text(d),
                 **_dataset_profile(d.report),
             })
         return out
@@ -297,6 +299,74 @@ class EvidenceService:
                 "derived_events": derived,
                 "note": "Provenance points to the raw record by index and SHA-256; raw content is not served."}
 
+    # -- Behavioural Comparison Lab (ordinary views; see ctf_phantom.integrity.behavioral_comparison) -----
+    def lab_compare(self, dataset_ids: list[str]) -> dict[str, Any]:
+        """Datasets side by side: descriptors, both comparability verdicts, features, trajectories summary.
+
+        Features are withheld when the descriptive verdict is not favourable: the response then explains
+        why the selection is unsuitable instead of showing numbers that should not be compared."""
+        from ctf_phantom.integrity import behavioral_comparison as lab
+
+        if not 2 <= len(dataset_ids) <= MAX_COMPARE or len(set(dataset_ids)) != len(dataset_ids):
+            raise ValueError(f"compare 2-{MAX_COMPARE} distinct datasets")
+        chosen = [self._dataset(i) for i in dataset_ids]
+        invalid = [d.key for d in chosen if not d.report.valid]
+        if invalid:
+            raise ValueError(f"invalid datasets cannot be compared: {', '.join(invalid)}")
+        pops = {d.key: lab.population(d.report.manifest, list(d.report.sessions.values())) for d in chosen}
+        if "synthetic_fixture" in pops.values() and set(pops.values()) != {"synthetic_fixture"}:
+            raise ValueError("synthetic fixtures cannot be compared with research data")
+        units = _unit_map(chosen)
+        verdicts = {a: self._compare(chosen, a) for a in ANALYSES}
+        descriptors = {}
+        for d in chosen:
+            m = d.report.manifest
+            profile = _dataset_profile(d.report)
+            descriptors[d.key] = {
+                "population": pops[d.key], "population_description": lab.POPULATIONS[pops[d.key]],
+                "dataset_version": m.dataset_version if m else None, "evidence_status": _status(d.report).value,
+                "sessions": len(d.report.sessions), "independent_units": profile["independent_units"],
+                **{k: profile[k] for k in ("instrumentation_profile", "coverage", "backends", "environment_images",
+                                           "timing_integrity", "feature_contract", "provenance")},
+            }
+        supported = verdicts["descriptive"]["verdict"] in ("experimentally_matched", "comparable_with_limitations")
+        groups: dict[str, Any] = {}
+        if supported:
+            for d in chosen:
+                groups[d.key] = {**lab.group_features(list(d.report.sessions.values()), units),
+                                 "population": pops[d.key],
+                                 "artifact": {"dataset_id": d.key, "sessions": len(d.report.sessions),
+                                              "manifest": f"{d.manifest_path.parent.name}/manifest.json"}}
+        return {
+            "lab_version": lab.LAB_VERSION, "service_version": SERVICE_VERSION, "datasets": descriptors,
+            "comparability": verdicts, "supported": supported,
+            "unsupported_reason": None if supported else (
+                f"{verdicts['descriptive']['verdict_explanation']} Blocking: "
+                + (", ".join(d.replace("_", " ") for d in verdicts["descriptive"]["blocking"]) or "none recorded")
+                + ". Feature values are not shown for this selection."),
+            "groups": groups, "catalogue": lab.feature_catalogue(),
+            "interpretation": lab.interpretation(groups, {a: v["verdict"] for a, v in verdicts.items()},
+                                                 {k: v["independent_units"] for k, v in descriptors.items()},
+                                                 pops),
+        }
+
+    def lab_trajectories(self, a: tuple[str, str], b: tuple[str, str]) -> dict[str, Any]:
+        """Two recorded sessions side by side (detector-visible events only)."""
+        from ctf_phantom.integrity import behavioral_comparison as lab
+
+        sides = []
+        for dataset_id, session_id in (a, b):
+            d = self._dataset(dataset_id)
+            s = d.report.sessions.get(session_id)
+            if s is None:
+                raise KeyError(f"unknown session {session_id!r}")
+            sides.append((d, s))
+        out = lab.compare_trajectories(sides[0][1], sides[1][1])
+        for key, (d, _) in zip(("a", "b"), sides, strict=True):
+            out[key]["dataset_id"] = d.key
+            out[key]["population"] = lab.population(d.report.manifest, list(d.report.sessions.values()))
+        return out
+
     def research_view(self, dataset_id: str, *, research_mode: bool = False) -> dict[str, Any]:
         """Ground truth and cohort labels. Never part of an ordinary view."""
         if not research_mode:
@@ -334,6 +404,18 @@ RESEARCH_MATURITY: tuple[tuple[str, str, str], ...] = (
      "5 historical qwen3:8b sessions (1 configuration); protocol 0.2 matrix awaits approval"),
     ("Human participant populations", "blocked", "requires ethics approval and consent; none collected"),
 )
+
+
+def _population(d: _Dataset) -> str:
+    from ctf_phantom.integrity.behavioral_comparison import population
+
+    return population(d.report.manifest, list(d.report.sessions.values()))
+
+
+def _population_text(d: _Dataset) -> str:
+    from ctf_phantom.integrity.behavioral_comparison import POPULATIONS
+
+    return POPULATIONS[_population(d)]
 
 
 def _category(d: _Dataset) -> str:

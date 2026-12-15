@@ -173,7 +173,9 @@ def test_research_overview_reports_availability_per_dataset_without_summing(real
     assert {r["dataset_id"] for r in pops["scripted_automation"]["datasets"]} == {"scripts-docker", "scripts-local"}
     assert pops["scripted_automation"]["largest_dataset_units"] == 3        # not 6: datasets are not summed
     assert pops["exploratory_agent"]["datasets"] == [{"dataset_id": "agents-docker", "sessions": 3,
-                                                      "independent_units": 1}]
+                                                      "population": "exploratory_agent", "independent_units": 1}]
+    assert {r["population"] for r in pops["scripted_automation"]["datasets"]} == {"docker_scripted_controls",
+                                                                                 "scripted_controls_local"}
     verdicts = {tuple(c["datasets"]): c["verdict"] for c in o["comparisons"]}
     assert verdicts[("scripts-docker", "agents-docker")] == "experimentally_matched"
     assert verdicts[("scripts-local", "agents-docker")] == "comparable_with_limitations"
