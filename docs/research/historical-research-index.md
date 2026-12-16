@@ -91,3 +91,9 @@ not CTF completion.
 |---|---|
 | [integrity-i3a-behavioural-characterization.md](integrity-i3a-behavioural-characterization.md) | Docker-matched scripted controls, comparability dimensions, feature review, timing sensitivity, host-sleep finding |
 | [human-baseline-prerequisites.md](human-baseline-prerequisites.md) | prerequisites and human-specific comparability risks for a future authorised cohort |
+
+## Stage I3b documents (2026-12-16)
+
+| Document | Content |
+|---|---|
+| [integrity-i3b-exploratory-campaign.md](integrity-i3b-exploratory-campaign.md) | campaign execution record, readiness failures, T1 invariants, per-population features, timing decomposition, host-suspension deviation |

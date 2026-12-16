@@ -304,7 +304,7 @@ dry run, and evaluator regression tests (golden v2 traces and frozen v1 traces).
 * [Phantom Integrity Studio design](docs/integrity-studio.md)
 * [Stage I2: controlled behavioural observation](docs/research/integrity-i2-controlled-observation.md) · [I2 instrumentation parity (collector 2.0)](docs/research/integrity-i2-instrumentation-parity.md)
 * [Evidence categories and cohorts](docs/research/cohort-definitions.md) · [Exploratory agent observation protocol (frozen 1.0)](docs/research/exploratory-agent-observation-protocol.md)
-* [Stage I3a: behavioural characterisation](docs/research/integrity-i3a-behavioural-characterization.md) · [Human baseline prerequisites](docs/research/human-baseline-prerequisites.md)
+* [Stage I3a: behavioural characterisation](docs/research/integrity-i3a-behavioural-characterization.md) · [Stage I3b: exploratory campaign](docs/research/integrity-i3b-exploratory-campaign.md) · [Human baseline prerequisites](docs/research/human-baseline-prerequisites.md)
 * [Stage I1 scientific correctness review](docs/research/integrity-i1-scientific-review.md)
 * [Phase 7a scripted-control dataset](docs/research/phase7a-scripted-control-dataset.md)
 * [Agent qualification status and cohort requirements](docs/research/agent-qualification-status.md)

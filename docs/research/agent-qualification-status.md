@@ -140,7 +140,8 @@ The current constraints, all unchanged and re-checked on 2026-12-15 (read-only):
    guaranteed.
 4. **Flag secret.** Transfer it out of band, then verify the fingerprint `75af414dc23edda7`.
 5. **Sleep prevention.** Prevent host sleep during runs. I3a found two qwen3:8b runs with host
-   suspensions. Clock continuity is now recorded per session.
+   suspensions. Clock continuity is now recorded per session. I3b showed that `caffeinate` does
+   not prevent clamshell sleep on battery: run on AC power with the lid open.
 6. **Execute the pinned qwen3-coder:30b qualification unchanged:** 5 baseline runs, Q1–Q7, Q5
    ≥ 3/5.
 7. **Only after a GO:** register the observation-cohort protocol in §5. Export with `--agent-cohort
