@@ -47,7 +47,7 @@ const lab = (supported: boolean) => ({
   groups: supported ? {
     scripts: { features: { request_count: feature("non_temporal", summary(40, 4, 3, 23), [4, 5]), median_inter_request_ms: feature("temporal", summary(40, 48000, 7000, 230000), [48000]) },
                sequences: sequences(6), clock: { continuous: 40 }, population: "latency_matched_scripted_controls", artifact: { dataset_id: "scripts", manifest: "t1/manifest.json", sessions: 40 } },
-    agents: { features: { request_count: feature("non_temporal", summary(5, 11, 7, 14), [11]), median_inter_request_ms: feature("temporal", summary(3, 30700, 20000, 41000), [30700]) },
+    agents: { features: { request_count: feature("non_temporal", summary(5, 11, 7, 14), [11]), median_inter_request_ms: { ...feature("temporal", summary(5, 55800, 19000, 83000), [55800]), over_sessions_verified_continuous_clock: summary(3, 30700, 20000, 41000) } },
               sequences: sequences(4), clock: { continuous: 3 }, population: "exploratory_agent", artifact: { dataset_id: "agents", manifest: "e1/manifest.json", sessions: 5 } },
   } : {},
   catalogue: [
@@ -93,6 +93,9 @@ describe("behavioral comparison lab", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Temporal" }));
     expect(screen.getByText("model latency and hardware")).toBeInTheDocument();
     expect(screen.getAllByText(/continuous clock only/).length).toBe(2);
+    // Temporal values shown are the continuous-clock subset; clock-affected sessions are named, never pooled silently.
+    expect(screen.getByText("30700 [20000–41000] · n=3")).toBeInTheDocument();
+    expect(screen.getByText(/2 sessions with clock discontinuity or unverified clock excluded/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Sequences" }));
     expect(screen.getByText("Observable error recoveries")).toBeInTheDocument();
     expect(screen.getByText("Not justified by these data")).toBeInTheDocument();

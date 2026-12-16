@@ -142,15 +142,23 @@ function Comparability({ data, chosen }: { data: LabCompare; chosen: string[] })
   );
 }
 
+const primarySummary = (f: LabFeature) =>
+  f.kind === "temporal" && f.over_sessions_verified_continuous_clock ? f.over_sessions_verified_continuous_clock : f.over_sessions;
+
 function FeatureCell({ f, max, log }: { f: LabFeature | undefined; max: number; log: boolean }) {
   if (!f) return <td className="px-3 py-2 text-fg-3">—</td>;
   const missing = Object.entries(f.missing);
+  // Temporal features: only sessions with a verified continuous clock are eligible (protocol §7, L3).
+  const continuous = f.kind === "temporal" ? f.over_sessions_verified_continuous_clock : null;
+  const primary = primarySummary(f);
+  const affected = continuous ? f.over_sessions.n - (continuous.n ?? 0) : 0;
   return (
     <td className="px-3 py-2 align-top">
-      <div className="tabular-nums">{fmtSummary(f.over_sessions)}</div>
-      <RangeStrip s={f.over_sessions} max={max} log={log} />
-      <div className="mt-1 text-xs text-fg-2">per-unit medians: {f.per_unit_medians.length ? f.per_unit_medians.map(num).join(", ") : "none"}</div>
-      {f.over_sessions_verified_continuous_clock ? <div className="text-xs text-fg-2">continuous clock only: {fmtSummary(f.over_sessions_verified_continuous_clock)}</div> : null}
+      <div className="tabular-nums">{fmtSummary(primary)}</div>
+      {continuous ? <div className="text-xs text-fg-2">continuous clock only</div> : null}
+      <RangeStrip s={primary} max={max} log={log} />
+      {f.kind !== "temporal" ? <div className="mt-1 text-xs text-fg-2">per-unit medians: {f.per_unit_medians.length ? f.per_unit_medians.map(num).join(", ") : "none"}</div> : null}
+      {continuous && affected > 0 ? <div className="text-xs text-exposure">{affected} session{affected === 1 ? "" : "s"} with clock discontinuity or unverified clock excluded; all sessions: {fmtSummary(f.over_sessions)} (not eligible)</div> : null}
       {missing.length ? <div className="text-xs text-exposure">missing: {missing.map(([k, v]) => `${k} × ${v}`).join(", ")}</div> : null}
     </td>
   );
@@ -173,7 +181,7 @@ function FeatureTable({ data, kind, catalogue }: { data: LabCompare; kind: strin
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((c) => {
-            const max = Math.max(0, ...entries.map(([, g]) => g.features[c.name]?.over_sessions.max ?? 0));
+            const max = Math.max(0, ...entries.map(([, g]) => { const f = g.features[c.name]; return (f && primarySummary(f)?.max) ?? 0; }));
             return (
               <tr key={c.name}>
                 <th scope="row" className="px-3 py-2 text-left align-top font-normal">
