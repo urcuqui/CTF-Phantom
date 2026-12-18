@@ -97,3 +97,9 @@ not CTF completion.
 | Document | Content |
 |---|---|
 | [integrity-i3b-exploratory-campaign.md](integrity-i3b-exploratory-campaign.md) | campaign execution record, readiness failures, T1 invariants, per-population features, timing decomposition, host-suspension deviation |
+
+## Repository consolidation (2026-12-18)
+
+| Document | Content |
+|---|---|
+| [commit-hash-mapping.md](commit-hash-mapping.md) | original → published commit hashes after the one-time pre-publication history rewrite; use it to resolve hashes cited in frozen documents and recorded run provenance |

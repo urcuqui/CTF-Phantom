@@ -398,7 +398,8 @@ handling, A10 review, CI, extending, troubleshooting) ·
 [Phase 7a held-out controls](docs/research/phase-7a-heldout-control-results.md) ·
 [Phase 7a scripted-control dataset](docs/research/phase7a-scripted-control-dataset.md) ·
 [real-agent pilot protocol](docs/pilot-protocol.md) · [threat model](docs/threat-model.md) ·
-[branch integration report](docs/research/branch-integration-report.md)
+[branch integration report](docs/research/branch-integration-report.md) ·
+[commit hash mapping](docs/research/commit-hash-mapping.md)
 
 **AgentDojo (separate benchmark):** [integration](docs/research/agentdojo-integration.md) ·
 [first experiment](docs/research/agentdojo-first-experiment.md) ·
