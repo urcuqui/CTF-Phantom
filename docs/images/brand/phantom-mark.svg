@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">CTF-Phantom mark: an abstract phantom with a trail of observation points</title>
+  <rect width="32" height="32" rx="7" fill="#0C1018"/>
+  <path d="M8 25V14.5a8 8 0 0 1 16 0V25l-2.67-2.2L18.67 25 16 22.8 13.33 25l-2.66-2.2Z" fill="#8B5CF6"/>
+  <rect x="12" y="12.5" width="2.4" height="4.2" rx="1.2" fill="#0C1018"/>
+  <rect x="17.6" y="12.5" width="2.4" height="4.2" rx="1.2" fill="#0C1018"/>
+  <circle cx="26.5" cy="8" r="1.6" fill="#22D3EE"/>
+  <circle cx="22.5" cy="5.5" r="1.1" fill="#22D3EE" opacity=".75"/>
+  <circle cx="18.6" cy="4.4" r=".75" fill="#22D3EE" opacity=".5"/>
+</svg>

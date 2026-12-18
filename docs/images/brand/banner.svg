@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-labelledby="title desc">
+  <title id="title">CTF-Phantom: Autonomous CTF Agent Detection and Mitigation</title>
+  <desc id="desc">Banner. An abstract phantom symbol with a trail of cyan observation points, next to the project name, the subtitle "Autonomous CTF Agent Detection &amp; Mitigation" and the tagline "Observe. Understand. Detect. Mitigate." A faint event timeline runs along the bottom.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1120"/>
+      <stop offset="1" stop-color="#121A30"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#94A3B8" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="400" rx="20" fill="url(#bg)"/>
+  <rect width="1280" height="400" rx="20" fill="url(#grid)"/>
+
+  <!-- Phantom mark: same geometry as the Studio favicon, scaled. -->
+  <g transform="translate(96 72)">
+    <circle cx="128" cy="128" r="132" fill="url(#glow)"/>
+    <circle cx="128" cy="128" r="118" fill="none" stroke="#8B5CF6" stroke-opacity="0.25" stroke-width="1.5"/>
+    <circle cx="128" cy="128" r="96" fill="none" stroke="#22D3EE" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="2 8"/>
+    <g transform="translate(16 16) scale(7)">
+      <path d="M8 25V14.5a8 8 0 0 1 16 0V25l-2.67-2.2L18.67 25 16 22.8 13.33 25l-2.66-2.2Z" fill="#8B5CF6"/>
+      <rect x="12" y="12.5" width="2.4" height="4.2" rx="1.2" fill="#0E1527"/>
+      <rect x="17.6" y="12.5" width="2.4" height="4.2" rx="1.2" fill="#0E1527"/>
+      <circle cx="26.5" cy="8" r="1.6" fill="#22D3EE"/>
+      <circle cx="22.5" cy="5.5" r="1.1" fill="#22D3EE" opacity=".75"/>
+      <circle cx="18.6" cy="4.4" r=".75" fill="#22D3EE" opacity=".5"/>
+    </g>
+  </g>
+
+  <!-- Identity -->
+  <g font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif">
+    <text x="420" y="126" fill="#67E8F9" font-size="17" font-weight="600" letter-spacing="3.5">EXPERIMENTAL AI SECURITY RESEARCH</text>
+    <text x="418" y="200" fill="#F1F5F9" font-size="76" font-weight="700" letter-spacing="-1.5">CTF-Phantom</text>
+    <text x="420" y="248" fill="#C4B5FD" font-size="29" font-weight="500">Autonomous CTF Agent Detection &amp; Mitigation</text>
+    <text x="420" y="298" fill="#CBD5E1" font-size="22" font-weight="500" letter-spacing="0.5">
+      <tspan>Observe.</tspan><tspan dx="14" fill="#22D3EE">·</tspan><tspan dx="14">Understand.</tspan><tspan dx="14" fill="#22D3EE">·</tspan><tspan dx="14">Detect.</tspan><tspan dx="14" fill="#22D3EE">·</tspan><tspan dx="14">Mitigate.</tspan>
+    </text>
+  </g>
+
+  <!-- Behavioural telemetry: an event timeline with irregular request ticks. -->
+  <g transform="translate(420 338)">
+    <line x1="0" y1="14" x2="780" y2="14" stroke="#334155" stroke-width="1"/>
+    <g fill="#22D3EE" fill-opacity="0.55">
+      <rect x="0" y="6" width="3" height="8" rx="1"/>
+      <rect x="22" y="2" width="3" height="12" rx="1"/>
+      <rect x="31" y="8" width="3" height="6" rx="1"/>
+      <rect x="96" y="4" width="3" height="10" rx="1"/>
+      <rect x="148" y="7" width="3" height="7" rx="1"/>
+      <rect x="157" y="1" width="3" height="13" rx="1"/>
+      <rect x="250" y="5" width="3" height="9" rx="1"/>
+      <rect x="331" y="8" width="3" height="6" rx="1"/>
+      <rect x="340" y="3" width="3" height="11" rx="1"/>
+      <rect x="349" y="6" width="3" height="8" rx="1"/>
+      <rect x="470" y="2" width="3" height="12" rx="1"/>
+      <rect x="560" y="7" width="3" height="7" rx="1"/>
+      <rect x="612" y="4" width="3" height="10" rx="1"/>
+      <rect x="704" y="6" width="3" height="8" rx="1"/>
+      <rect x="713" y="1" width="3" height="13" rx="1"/>
+    </g>
+    <g fill="#A78BFA" fill-opacity="0.7">
+      <circle cx="200" cy="14" r="3"/>
+      <circle cx="420" cy="14" r="3"/>
+      <circle cx="660" cy="14" r="3"/>
+    </g>
+    <circle cx="780" cy="14" r="4" fill="none" stroke="#22D3EE" stroke-opacity="0.7" stroke-width="1.5"/>
+  </g>
+</svg>
