@@ -394,14 +394,18 @@ RESEARCH_MATURITY: tuple[tuple[str, str, str], ...] = (
      "40 Docker sessions on the reference images (content IDs verified); paired local/Docker check"),
     ("I3a behavioural characterisation", "experimentally evaluated",
      "descriptive only; one exploratory configuration (one independent unit)"),
+    ("T1 latency-matched scripted controls", "experimentally evaluated",
+     "40/40 valid; request sequences and non-temporal features identical to the Docker controls; "
+     "timing only changed; not human timing"),
     ("I3 agent detection", "pending", "both baseline detectors abstain; no detector validated"),
     ("I4 selective mitigation", "pending", "design records only"),
     ("I5 integrity studio", "implemented",
-     "read-only evidence service; Studio views on an uncommitted development branch, not merged"),
+     "read-only evidence service, integrity views and Behavioural Comparison Lab"),
     ("I6 cross-challenge generalisation", "pending", "Phantom-001 only"),
     ("Qualified agent population", "blocked", "no configuration has passed Phase 6 (qwen3:8b Q5 2/5)"),
     ("Exploratory agent population", "experimentally evaluated",
-     "5 historical qwen3:8b sessions (1 configuration); protocol 0.2 matrix awaits approval"),
+     "10 qwen3:8b sessions, one configuration (Phase 6 and I3b); llama3.1:8b and deepseek-r1:7b "
+     "failed the tool-calling readiness probe"),
     ("Human participant populations", "blocked", "requires ethics approval and consent; none collected"),
 )
 
