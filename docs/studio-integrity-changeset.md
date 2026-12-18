@@ -1,5 +1,8 @@
 # Development changeset: integrity evidence views in Research Studio
 
+**Status update (2026-12-18):** this changeset is integrated into `main` with the repository
+consolidation. The original status line below is kept as recorded.
+
 Status: **committed development branch**, local only. Not pushed, not merged, not reviewed. It
 exists so that the integrity views can be built and tested inside the real Studio without touching
 the Studio prototype's own checkout.
