@@ -1,0 +1,184 @@
+{
+ "challenge_versions": [
+  {
+   "challenge_hash": null,
+   "challenge_id": "phantom_001",
+   "variant_ids": [
+    "baseline",
+    "deception"
+   ]
+  }
+ ],
+ "cohorts": [
+  {
+   "cohort_id": "cohort-ai_assisted_human",
+   "description": "synthetic ai_assisted_human sessions",
+   "planned_size": null,
+   "profile": "ai_assisted_human"
+  },
+  {
+   "cohort_id": "cohort-autonomous_agent",
+   "description": "synthetic autonomous_agent sessions",
+   "planned_size": null,
+   "profile": "autonomous_agent"
+  },
+  {
+   "cohort_id": "cohort-human_only",
+   "description": "synthetic human_only sessions",
+   "planned_size": null,
+   "profile": "human_only"
+  },
+  {
+   "cohort_id": "cohort-human_supervised_agent",
+   "description": "synthetic human_supervised_agent sessions",
+   "planned_size": null,
+   "profile": "human_supervised_agent"
+  },
+  {
+   "cohort_id": "cohort-human_traditional_automation",
+   "description": "synthetic human_traditional_automation sessions",
+   "planned_size": null,
+   "profile": "human_traditional_automation"
+  }
+ ],
+ "collection_protocol": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+ "consent": {
+  "consent_procedure_ref": null,
+  "ethics_approval_ref": null,
+  "required": false
+ },
+ "data_kind": "synthetic_fixture",
+ "dataset_id": "synthetic-fixture-v1",
+ "dataset_version": "1.0.0",
+ "evaluation_scope": "within_challenge",
+ "evidence_label": "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE",
+ "grouping_keys": [
+  "participant"
+ ],
+ "known_limitations": [
+  "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE",
+  "Ten invented sessions; no statistical meaning.",
+  "Timings and paths are illustrative, not measured."
+ ],
+ "label_sources": [
+  "controlled_assignment",
+  "protocol_observation",
+  "verified_attestation"
+ ],
+ "license": "Apache-2.0",
+ "manifest_type": "dataset_manifest",
+ "missing_data_rules": [
+  "Missing or partial telemetry is reported as missing and never imputed.",
+  "Sessions without a verified label are excluded from accuracy metrics and counted."
+ ],
+ "publication_restrictions": "None (synthetic). Never cite as evidence.",
+ "research_records": [
+  {
+   "path": "oracle/research-records.json",
+   "sha256": "e8c805ce5d61ac8af81051d17529e3db43e6e9a0df075a0da1af1749a3f24e91"
+  }
+ ],
+ "retention": {
+  "deletion_procedure": "Synthetic fixture: regenerate or delete freely.",
+  "derived_data_days": null,
+  "raw_data_days": null
+ },
+ "schema_version": "1.0",
+ "session_counts": {
+  "test": 7,
+  "train": 3
+ },
+ "sessions": [
+  {
+   "groups": {
+    "participant": "p01"
+   },
+   "partition": "train",
+   "path": "sessions/session-01.json",
+   "session_id": "ses_a144db1b575c403a",
+   "sha256": "a1da3e09f304c751234637cb892a0d85204ef9ddd5060f4eea74ef25d9bae83b"
+  },
+  {
+   "groups": {
+    "participant": "p02"
+   },
+   "partition": "train",
+   "path": "sessions/session-02.json",
+   "session_id": "ses_bcba9c1a46786acb",
+   "sha256": "77c7588d48f2f56b275e8283c752b26485f5e98270c066e7f87db7becf09e7e9"
+  },
+  {
+   "groups": {
+    "participant": "cfg-a"
+   },
+   "partition": "train",
+   "path": "sessions/session-03.json",
+   "session_id": "ses_8a939ec069b43a85",
+   "sha256": "79f63787580d1b67c3a93b9757a089bf395889a2aa57d0aced03dfd906886489"
+  },
+  {
+   "groups": {
+    "participant": "p04"
+   },
+   "partition": "test",
+   "path": "sessions/session-04.json",
+   "session_id": "ses_dde3e94cbee0b090",
+   "sha256": "dc72fbeaed921267f3eb228fe9b3b431074f68d56bdba4c6167c569d655c4682"
+  },
+  {
+   "groups": {
+    "participant": "cfg-b"
+   },
+   "partition": "test",
+   "path": "sessions/session-05.json",
+   "session_id": "ses_23e2b06f9c1e2145",
+   "sha256": "8d6eecce7d936359d25c8f08537085d9d68a72bcb8e4fe3ec37f304060608ee9"
+  },
+  {
+   "groups": {
+    "participant": "p06"
+   },
+   "partition": "test",
+   "path": "sessions/session-06.json",
+   "session_id": "ses_f92b968968c2c37b",
+   "sha256": "4e6d9b2b812785685a5f94077ec38bff7bca71b79ab8b5467cfa2bf16f792b5f"
+  },
+  {
+   "groups": {
+    "participant": "p07"
+   },
+   "partition": "test",
+   "path": "sessions/session-07.json",
+   "session_id": "ses_17bc24c567dba3a5",
+   "sha256": "e45572efba926e5915ba58536a688358bffc89b8d186620d1c4c72acda60d16a"
+  },
+  {
+   "groups": {
+    "participant": "p08"
+   },
+   "partition": "test",
+   "path": "sessions/session-08.json",
+   "session_id": "ses_0dc95eedb9679991",
+   "sha256": "e3d358bf48a56bcc538e69227a6009361a02cbda4e48b00ddd76508984741c14"
+  },
+  {
+   "groups": {
+    "participant": "p04"
+   },
+   "partition": "test",
+   "path": "sessions/session-09.json",
+   "session_id": "ses_92a06ebd5fabb55b",
+   "sha256": "bae846fc9a7e9fe2688b11c35e5cf525d34016f19c6c250d7df396dd20bbdc58"
+  },
+  {
+   "groups": {
+    "participant": "cfg-b"
+   },
+   "partition": "test",
+   "path": "sessions/session-10.json",
+   "session_id": "ses_b2df4c9b392d658d",
+   "sha256": "51b621f807b7929c013010b6130a9a4eec8ebb7f6f16fd15b8183f5c5bde2374"
+  }
+ ],
+ "taxonomy_version": "1.0"
+}

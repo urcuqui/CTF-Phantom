@@ -15,8 +15,16 @@ from tests.conftest import ROOT
 DOCS = ["docs/pilot-protocol.md", "docs/reproducing-first-experiment.md", "docs/qwen3-coder-qualification.md",
         "docs/sonnet45-qualification.md", "docs/sonnet55-qualification.md", "docs/research/agentdojo-integration.md",
         "docs/research/agentdojo-first-experiment.md", "docs/research/agentdojo-controlled-replication.md",
+        "docs/research/phantom-001-baseline-qualification.md",
+        "docs/detection-framework.md", "docs/dataset-specification.md", "datasets/README.md",
+        "docs/research/integrity-i2-controlled-observation.md",
+        "docs/research/integrity-i2-instrumentation-parity.md",
+        "docs/research/exploratory-agent-observation-protocol.md", "docs/research/agent-qualification-status.md",
+        "docs/research/integrity-i3a-behavioural-characterization.md",
+        "docs/research/integrity-i3b-exploratory-campaign.md", "docs/cli-reference.md", "docs/harness-reference.md",
         "README.md"]
-GROUP_DEPTH = {"audit": 2, "benchmark": 3}  # command groups: `audit <cmd>`, `benchmark agentdojo <cmd>`
+# command groups: `audit <cmd>`, `benchmark agentdojo <cmd>`, `session|dataset|detection <cmd>`
+GROUP_DEPTH = {"audit": 2, "benchmark": 3, "session": 2, "dataset": 2, "detection": 2}
 runner = CliRunner()
 
 
@@ -61,3 +69,13 @@ def test_documented_exit_codes_match_cli() -> None:
     for code in (cli.EXIT_ABORTED, cli.EXIT_CONFIG, cli.EXIT_INCOMPLETE, cli.EXIT_REJECTED, cli.EXIT_PROBE_FAILED,
                  cli.EXIT_REVIEW_REFUSED):
         assert re.search(rf"^\| {code} \|", table, re.M), f"exit code {code} undocumented"
+
+
+def test_integrity_exit_codes_are_documented() -> None:
+    from ctf_phantom.integrity.cli import EXIT_GROUND_TRUTH, EXIT_INVALID_ARTIFACT
+
+    assert f"Exit code {EXIT_INVALID_ARTIFACT}" in (ROOT / "docs/dataset-specification.md").read_text()
+    assert f"exit code {EXIT_GROUND_TRUTH}" in (ROOT / "docs/detection-framework.md").read_text()
+    assert not {EXIT_INVALID_ARTIFACT, EXIT_GROUND_TRUTH} & {cli.EXIT_ABORTED, cli.EXIT_CONFIG, cli.EXIT_INCOMPLETE,
+                                                            cli.EXIT_REJECTED, cli.EXIT_PROBE_FAILED,
+                                                            cli.EXIT_REVIEW_REFUSED, cli.EXIT_INTEGRITY}

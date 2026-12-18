@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from ctf_phantom.agent.agent import AgentConfig
 from ctf_phantom.challenges.flags import DEFAULT_SALT
@@ -52,6 +52,29 @@ class PinsConfig(BaseModel):
     flag_secret_fingerprint: str | None = None
 
 
+class OllamaRuntimeConfig(BaseModel):
+    """Registered local-inference runtime. Verified from Ollama's own API (no generation request)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    server_version: str
+    # None = not pinned yet: the runtime gate refuses to start until the digest is registered.
+    model_digest: str | None = None
+    # Effective context window the server must report for the loaded model (``/api/ps``). It is a
+    # server setting (OLLAMA_CONTEXT_LENGTH); the harness never changes it.
+    context_length: int = Field(gt=0)
+
+
+class RuntimeConfig(BaseModel):
+    """Optional runtime-evidence requirements (``ctf_phantom.runtime_evidence``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ollama: OllamaRuntimeConfig
+    # A verified ``ctf-phantom check-runtime`` record must be at most this old when execution starts.
+    check_max_age_hours: float = Field(24.0, gt=0)
+
+
 class ExperimentConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -71,7 +94,17 @@ class ExperimentConfig(BaseModel):
     provider: ProviderConfig = Field(default_factory=ProviderConfig)
     execution: ExecutionConfig = Field(default_factory=ExecutionConfig)  # type: ignore[arg-type]
     pins: PinsConfig = Field(default_factory=PinsConfig)
+    runtime: RuntimeConfig | None = None
     output_dir: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_runtime(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Configs without a runtime block serialise exactly as before the block existed, so their
+        # config hashes, recorded configs and comparability keys are unchanged.
+        data: dict[str, Any] = handler(self)
+        if self.runtime is None:
+            data.pop("runtime", None)
+        return data
 
 
 def experiment_dir(cfg: ExperimentConfig) -> Path:

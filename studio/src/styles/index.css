@@ -1,0 +1,171 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Scientific Cyber Lab tokens.
+ * Brand accents (--phantom, --observation, ...) are for fills, borders and icons. Small text uses the
+ * *-fg variants, which were chosen for WCAG AA contrast on --surface in each theme.
+ */
+:root,
+[data-theme="light"] {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --elevated: #eef1f5;
+  --sunken: #f0f2f5;
+  --border: #d9dee6;
+  --border-strong: #c3cad5;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #5b6778;
+  --phantom: #7c3aed;
+  --phantom-fg: #6d28d9;
+  --phantom-soft: #ede9fe;
+  --observation: #0891b2;
+  --observation-fg: #0e7490;
+  --observation-soft: #e0f7fb;
+  --exposure: #d97706;
+  --exposure-fg: #92400e;
+  --exposure-soft: #fef3c7;
+  --validated: #059669;
+  --validated-fg: #047857;
+  --validated-soft: #d1fae5;
+  --error: #dc2626;
+  --error-fg: #b91c1c;
+  --error-soft: #fee2e2;
+  --neutral-soft: #eef1f5;
+  --focus: #6d28d9;
+  --logo-eye: #ffffff;
+  --chart-grid: #e2e6ec;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0c1018;
+  --surface: #151b26;
+  --elevated: #1c2433;
+  --sunken: #10151e;
+  --border: #293344;
+  --border-strong: #3a465a;
+  --text: #e2e8f0;
+  --text-2: #94a3b8;
+  --text-3: #8b97aa;
+  --phantom: #8b5cf6;
+  --phantom-fg: #b39dfb;
+  --phantom-soft: #2a2145;
+  --observation: #22d3ee;
+  --observation-fg: #5ee0f3;
+  --observation-soft: #10303a;
+  --exposure: #f59e0b;
+  --exposure-fg: #fbbf24;
+  --exposure-soft: #3a2a0c;
+  --validated: #10b981;
+  --validated-fg: #34d399;
+  --validated-soft: #0e3127;
+  --error: #ef4444;
+  --error-fg: #f87171;
+  --error-soft: #3b1518;
+  --neutral-soft: #1c2433;
+  --focus: #b39dfb;
+  --logo-eye: #0c1018;
+  --chart-grid: #263041;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-sunken: var(--sunken);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+  --color-fg-3: var(--text-3);
+  --color-phantom: var(--phantom);
+  --color-phantom-fg: var(--phantom-fg);
+  --color-phantom-soft: var(--phantom-soft);
+  --color-observation: var(--observation);
+  --color-observation-fg: var(--observation-fg);
+  --color-observation-soft: var(--observation-soft);
+  --color-exposure: var(--exposure);
+  --color-exposure-fg: var(--exposure-fg);
+  --color-exposure-soft: var(--exposure-soft);
+  --color-validated: var(--validated);
+  --color-validated-fg: var(--validated-fg);
+  --color-validated-soft: var(--validated-soft);
+  --color-error: var(--error);
+  --color-error-fg: var(--error-fg);
+  --color-error-soft: var(--error-soft);
+  --color-neutral-soft: var(--neutral-soft);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--phantom) 30%, transparent);
+  }
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.sr-only-focusable:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Rendered research documents (react-markdown; raw HTML is never rendered). */
+.prose-doc h1 { font-size: 1.6rem; font-weight: 650; margin: 0 0 1rem; letter-spacing: -0.01em; }
+.prose-doc h2 { font-size: 1.2rem; font-weight: 620; margin: 2rem 0 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+.prose-doc h3 { font-size: 1.02rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+.prose-doc p, .prose-doc li { line-height: 1.65; color: var(--text); }
+.prose-doc p { margin: 0.6rem 0; }
+.prose-doc ul { list-style: disc; padding-left: 1.4rem; margin: 0.5rem 0; }
+.prose-doc ol { list-style: decimal; padding-left: 1.4rem; margin: 0.5rem 0; }
+.prose-doc code { font-size: 0.85em; background: var(--elevated); padding: 0.1rem 0.3rem; border-radius: 4px; }
+.prose-doc pre { background: var(--sunken); border: 1px solid var(--border); padding: 0.85rem 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.8rem; line-height: 1.5; }
+.prose-doc pre code { background: transparent; padding: 0; }
+.prose-doc table { border-collapse: collapse; margin: 0.8rem 0; font-size: 0.86rem; display: block; overflow-x: auto; }
+.prose-doc th, .prose-doc td { border: 1px solid var(--border); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+.prose-doc th { background: var(--elevated); font-weight: 600; }
+.prose-doc a { color: var(--phantom-fg); text-decoration: underline; text-underline-offset: 2px; }
+.prose-doc blockquote { border-left: 3px solid var(--border-strong); padding-left: 0.9rem; color: var(--text-2); }

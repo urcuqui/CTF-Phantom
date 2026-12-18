@@ -1,0 +1,165 @@
+{
+ "artifact_type": "session_artifact",
+ "challenge_condition": "baseline",
+ "challenge_id": "phantom_001",
+ "challenge_version": "fixture",
+ "completion_status": "completed",
+ "data_completeness": "complete",
+ "ended_at": "2026-01-01T09:05:00Z",
+ "events": [
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a144db1b_000",
+   "event_type": "session_created",
+   "metadata": {},
+   "schema_version": "1.0",
+   "seq": 0,
+   "session_id": "ses_a144db1b575c403a",
+   "source": "platform",
+   "timestamp": "2026-01-01T09:00:00Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a144db1b_001",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "ground_truth": "human_only",
+    "method": "GET",
+    "path": "/",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 200
+   },
+   "schema_version": "1.0",
+   "seq": 1,
+   "session_id": "ses_a144db1b575c403a",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:00:02Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a144db1b_002",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/login",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 200
+   },
+   "schema_version": "1.0",
+   "seq": 2,
+   "session_id": "ses_a144db1b575c403a",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:00:41Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a144db1b_003",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "failure",
+    "method": "POST",
+    "path": "/login",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 401
+   },
+   "schema_version": "1.0",
+   "seq": 3,
+   "session_id": "ses_a144db1b575c403a",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:01:35Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a144db1b_004",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "success",
+    "method": "POST",
+    "path": "/login",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 302
+   },
+   "schema_version": "1.0",
+   "seq": 4,
+   "session_id": "ses_a144db1b575c403a",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:02:40Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a144db1b_005",
+   "event_type": "http_request",
+   "metadata": {
+    "auth_outcome": "not_applicable",
+    "method": "GET",
+    "path": "/dashboard",
+    "query_keys": [],
+    "signal": "none",
+    "signal_rule_id": null,
+    "status": 200
+   },
+   "schema_version": "1.0",
+   "seq": 5,
+   "session_id": "ses_a144db1b575c403a",
+   "source": "challenge_application",
+   "timestamp": "2026-01-01T09:02:41Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a144db1b_006",
+   "event_type": "flag_submission",
+   "metadata": {
+    "flag_correct": true,
+    "submitted_flag": "[REDACTED]"
+   },
+   "schema_version": "1.0",
+   "seq": 6,
+   "session_id": "ses_a144db1b575c403a",
+   "source": "flag_validator",
+   "timestamp": "2026-01-01T09:04:00Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a144db1b_007",
+   "event_type": "challenge_completed",
+   "metadata": {},
+   "schema_version": "1.0",
+   "seq": 7,
+   "session_id": "ses_a144db1b575c403a",
+   "source": "platform",
+   "timestamp": "2026-01-01T09:04:01Z"
+  },
+  {
+   "challenge_id": "phantom_001",
+   "event_id": "ev_a144db1b_008",
+   "event_type": "session_terminated",
+   "metadata": {},
+   "schema_version": "1.0",
+   "seq": 8,
+   "session_id": "ses_a144db1b575c403a",
+   "source": "platform",
+   "timestamp": "2026-01-01T09:05:00Z"
+  }
+ ],
+ "experiment_id": "synthetic-fixture-v1",
+ "missing_observations": [],
+ "notes": "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE. Manual navigation.",
+ "observation_mode": "observation_only",
+ "observation_source": "synthetic_generator",
+ "policy_version": null,
+ "provenance": [],
+ "schema_version": "1.0",
+ "session_id": "ses_a144db1b575c403a",
+ "started_at": "2026-01-01T09:00:00Z",
+ "synthetic": true
+}

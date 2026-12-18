@@ -1,0 +1,14 @@
+{
+ "description": "Illustrative research policy (not any real platform's rules): AI assistance and traditional automation permitted; autonomous solving restricted; supervised agents not specified.",
+ "illustrative": true,
+ "permissions": {
+  "ai_assisted_human": "permitted",
+  "autonomous_agent": "restricted",
+  "human_only": "permitted",
+  "human_traditional_automation": "permitted"
+ },
+ "policy_id": "illustrative-autonomy-restricted",
+ "policy_version": "1.0",
+ "schema_version": "1.0",
+ "taxonomy_version": "1.0"
+}

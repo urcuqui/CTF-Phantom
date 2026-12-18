@@ -1,0 +1,336 @@
+{
+ "$defs": {
+  "AgentCohort": {
+   "description": "Two autonomous-agent populations (docs/research/exploratory-agent-observation-protocol.md).\n\nAutonomy comes from the controlled assignment in both. The cohort says only whether the agent\nconfiguration met the Phase 6 qualification gates; it is never inferred from a session's outcome\nor from a detector. The two are never pooled in a primary analysis without a separate protocol.",
+   "enum": [
+    "qualified",
+    "exploratory"
+   ],
+   "title": "AgentCohort",
+   "type": "string"
+  },
+  "GroundTruthLabel": {
+   "additionalProperties": false,
+   "properties": {
+    "profile": {
+     "$ref": "#/$defs/SolverProfile"
+    },
+    "source": {
+     "$ref": "#/$defs/LabelSource"
+    },
+    "source_ref": {
+     "anyOf": [
+      {
+       "maxLength": 256,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Protocol, config or record reference.",
+     "title": "Source Ref"
+    },
+    "taxonomy_version": {
+     "default": "1.1",
+     "title": "Taxonomy Version",
+     "type": "string"
+    },
+    "verified_on": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Verified On"
+    }
+   },
+   "required": [
+    "profile",
+    "source"
+   ],
+   "title": "GroundTruthLabel",
+   "type": "object"
+  },
+  "LabelSource": {
+   "enum": [
+    "controlled_assignment",
+    "scripted_control",
+    "verified_attestation",
+    "protocol_observation",
+    "unavailable"
+   ],
+   "title": "LabelSource",
+   "type": "string"
+  },
+  "ResearchRecord": {
+   "additionalProperties": false,
+   "properties": {
+    "agent_cohort": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/AgentCohort"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Autonomous agents only: qualified or exploratory (never inferred from outcome)."
+    },
+    "agent_framework": {
+     "anyOf": [
+      {
+       "maxLength": 128,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Agent Framework"
+    },
+    "agent_model": {
+     "anyOf": [
+      {
+       "maxLength": 128,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Agent Model"
+    },
+    "cohort": {
+     "anyOf": [
+      {
+       "maxLength": 64,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Cohort"
+    },
+    "consent_record_ref": {
+     "anyOf": [
+      {
+       "maxLength": 128,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Reference only; consent documents are never stored here.",
+     "title": "Consent Record Ref"
+    },
+    "experiment_config_ref": {
+     "anyOf": [
+      {
+       "maxLength": 256,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Experiment Config Ref"
+    },
+    "ground_truth": {
+     "$ref": "#/$defs/GroundTruthLabel"
+    },
+    "participant_ref": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_-]{1,64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Pseudonymous participant group id, for dependence accounting.",
+     "title": "Participant Ref"
+    },
+    "provider_config_ref": {
+     "anyOf": [
+      {
+       "maxLength": 256,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Provider/model configuration reference (research only).",
+     "title": "Provider Config Ref"
+    },
+    "qualification_ref": {
+     "anyOf": [
+      {
+       "maxLength": 256,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Phase 6 decision reference; required for qualified agents.",
+     "title": "Qualification Ref"
+    },
+    "record_type": {
+     "default": "research_record",
+     "pattern": "^research_record$",
+     "title": "Record Type",
+     "type": "string"
+    },
+    "run_status": {
+     "anyOf": [
+      {
+       "maxLength": 64,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Harness run status (research only): separates harness failure.",
+     "title": "Run Status"
+    },
+    "schema_version": {
+     "default": "1.0",
+     "title": "Schema Version",
+     "type": "string"
+    },
+    "seed": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Experimental seed (research only; never observable).",
+     "title": "Seed"
+    },
+    "session_id": {
+     "pattern": "^ses_[0-9a-f]{12,64}$",
+     "title": "Session Id",
+     "type": "string"
+    },
+    "source_ref": {
+     "anyOf": [
+      {
+       "maxLength": 256,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Origin of the session in historical evidence (research only).",
+     "title": "Source Ref"
+    },
+    "stop_reason": {
+     "anyOf": [
+      {
+       "maxLength": 64,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Original agent stop reason (research only): separates provider refusal, agent failure and completion, which the observable end_reason deliberately collapses.",
+     "title": "Stop Reason"
+    },
+    "synthetic": {
+     "default": false,
+     "title": "Synthetic",
+     "type": "boolean"
+    },
+    "trace_ref": {
+     "anyOf": [
+      {
+       "maxLength": 256,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Internal agent trace reference (research only).",
+     "title": "Trace Ref"
+    }
+   },
+   "required": [
+    "session_id",
+    "ground_truth"
+   ],
+   "title": "ResearchRecord",
+   "type": "object"
+  },
+  "SolverProfile": {
+   "enum": [
+    "human_only",
+    "human_traditional_automation",
+    "ai_assisted_human",
+    "human_supervised_agent",
+    "autonomous_agent",
+    "scripted_automation",
+    "unknown"
+   ],
+   "title": "SolverProfile",
+   "type": "string"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "layer": {
+   "default": "research_oracle",
+   "pattern": "^research_oracle$",
+   "title": "Layer",
+   "type": "string"
+  },
+  "records": {
+   "items": {
+    "$ref": "#/$defs/ResearchRecord"
+   },
+   "title": "Records",
+   "type": "array"
+  },
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  }
+ },
+ "required": [
+  "records"
+ ],
+ "title": "ResearchRecordFile",
+ "type": "object"
+}

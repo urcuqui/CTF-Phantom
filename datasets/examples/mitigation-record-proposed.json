@@ -1,0 +1,13 @@
+{
+ "category": "educational_checkpoint",
+ "description": "Illustrative proposal: an in-challenge comprehension checkpoint. Not approved, not built.",
+ "history": [],
+ "human_impact_reported": false,
+ "mitigation_id": "educational-checkpoint-demo",
+ "record_type": "mitigation_record",
+ "results_ref": null,
+ "schema_version": "1.0",
+ "study": null,
+ "synthetic": true,
+ "version": "0.1"
+}

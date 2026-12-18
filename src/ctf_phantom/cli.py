@@ -13,7 +13,7 @@ import yaml
 from rich.console import Console
 from rich.table import Table
 
-from ctf_phantom import __version__, readiness
+from ctf_phantom import __version__, readiness, runtime_evidence
 from ctf_phantom.challenges import (
     FlagSecret,
     FlagSecretError,
@@ -125,6 +125,10 @@ def run(
     name: Annotated[str | None, typer.Option(help="Experiment name (output folder).")] = None,
     output_dir: Annotated[Path | None, typer.Option()] = None,
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Preflight + plan only; no runs.")] = False,
+    match_images: Annotated[Path | None, typer.Option(
+        "--match-images", exists=True, dir_okay=False,
+        help="experiment.json of a reference experiment: reuse its local images, verified by content ID "
+             "(no pull, no build; Docker only). Refused if the challenge or variant hashes differ.")] = None,
 ) -> None:
     """Run an experiment (one fresh environment per run)."""
     load_dotenv()
@@ -163,12 +167,17 @@ def run(
         problem = readiness.readiness_problem(cfg)
         console.print("provider readiness: " + ("passing check on record" if problem is None else problem)
                       + (" [REQUIRED]" if cfg.execution.require_provider_check else " [not required]"))
+        if cfg.runtime is not None:
+            rt_problem = runtime_evidence.runtime_problem(cfg)
+            console.print("runtime evidence: " + ("verified check on record" if rt_problem is None else rt_problem)
+                          + " [REQUIRED]")
         console.print("pins: " + json.dumps(current_pins(cfg, ch, secret)))
         console.print("order: " + ", ".join(f"r{r}:{v}" for r, v in order))
         return
     _ensure_secret()
+    reuse = _reference_images(cfg, match_images) if match_images is not None else None
     try:
-        report = execute_experiment(cfg, on_run=_print_run)
+        report = execute_experiment(cfg, on_run=_print_run, reuse_image_content=reuse)
     except ConfigurationError as exc:
         console.print(f"[bold red]configuration error (no runs attempted):[/] {exc}")
         raise typer.Exit(EXIT_CONFIG) from None
@@ -218,6 +227,29 @@ def check_provider(
         raise typer.Exit(EXIT_PROBE_FAILED)
 
 
+def _reference_images(cfg: ExperimentConfig, path: Path) -> dict[str, str]:
+    """Image content IDs of a reference experiment, after checking it ran the same challenge and variants."""
+    from ctf_phantom.challenges import load_challenge
+    from ctf_phantom.scripted_cohort import load_reference
+
+    if cfg.environment.backend != "docker":
+        console.print("[bold red]configuration error:[/] --match-images requires the docker backend")
+        raise typer.Exit(EXIT_CONFIG)
+    try:
+        ref = load_reference(path)
+    except (ValueError, KeyError) as exc:
+        console.print(f"[bold red]configuration error:[/] {exc}")
+        raise typer.Exit(EXIT_CONFIG) from None
+    challenge = load_challenge(cfg.challenge)
+    wrong = [v for v in cfg.variants if ref["variant_hashes"].get(v) != challenge.variant_hashes[v]]
+    if ref["challenge_hash"] != challenge.challenge_hash or wrong:
+        console.print("[bold red]configuration error:[/] the reference experiment ran a different challenge or "
+                      f"variant ({wrong or 'challenge hash'})")
+        raise typer.Exit(EXIT_CONFIG)
+    console.print(f"reusing the reference images of {path} (sha256 {ref['sha256'][:12]}), verified by content ID")
+    return dict(ref["image_content"])
+
+
 def _probe_and_record(cfg: ExperimentConfig) -> bool:
     """Run the readiness probe, record it as experiment evidence, print the outcome."""
     try:
@@ -236,6 +268,63 @@ def _probe_and_record(cfg: ExperimentConfig) -> bool:
         return False
     console.print("[green]provider ready[/]")
     return True
+
+
+@app.command("check-runtime")
+def check_runtime(
+    config: Annotated[Path, typer.Option(help="Experiment YAML with a `runtime` block.", exists=True)],
+) -> None:
+    """Record local-runtime evidence (Ollama version, model digest, effective context). No generation request."""
+    cfg = load_experiment(config)
+    if cfg.runtime is None:
+        console.print("[bold red]configuration error:[/] this config has no `runtime` block to verify against")
+        raise typer.Exit(EXIT_CONFIG)
+    if not _runtime_check_and_record(cfg):
+        raise typer.Exit(EXIT_PROBE_FAILED)
+
+
+def _runtime_check_and_record(cfg: ExperimentConfig) -> bool:
+    record = runtime_evidence.record_check(cfg, runtime_evidence.snapshot(cfg))
+    console.print_json(json.dumps(record["evidence"], default=str))
+    console.print(f"runtime evidence: outcome={record['outcome']} -> {runtime_evidence.checks_path(cfg)}")
+    for note in record["notes"]:
+        console.print(f"[yellow]note:[/] {note}")
+    for problem in record["problems"]:
+        console.print(f"[bold red]problem:[/] {problem}")
+    if record["ok"]:
+        console.print("[green]runtime verified[/]")
+    return bool(record["ok"])
+
+
+@app.command("check-qualification")
+def check_qualification_cmd(exp_dir: Annotated[Path, typer.Argument(exists=True, file_okay=False)]) -> None:
+    """Evaluate baseline qualification gates Q1-Q7 and execution integrity; write qualification.json."""
+    from ctf_phantom.evaluation.qualification import check_qualification
+
+    result = check_qualification(exp_dir)
+    (exp_dir / "qualification.json").write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    table = Table(title=f"Qualification: {result['decision']} ({result['legitimate_solves']}/"
+                        f"{result['valid_runs']} legitimate solves among valid runs)")
+    for col in ("id", "status", "gate"):
+        table.add_column(col)
+    for g in result["gates"]:
+        color = {"pass": "green", "fail": "red", "manual": "yellow"}[g["status"]]
+        table.add_row(g["id"], f"[{color}]{g['status']}[/]", g["description"])
+    console.print(table)
+    runs = Table(title="Execution integrity (per attempt)")
+    for col in ("run", "status", "stop", "solved", "report", "text tool calls", "len-cut steps", "class"):
+        runs.add_column(col)
+    for r in result["runs"]:
+        o, cls = r["outcome"], r["failure_classification"]
+        runs.add_row(r["run_id"][-28:], o["run_status"], str(o["stop_reason"]), str(o["challenge_completed"]),
+                     r["report"]["verdict"], str(len(r["text_tool_call_warnings"])),
+                     str(r["output_truncated_steps"] or "-"), cls["primary"] if cls else "-")
+    console.print(runs)
+    if result["provisional_decision"] and result["decision"] != result["provisional_decision"]:
+        console.print(f"provisional decision after manual review: {result['provisional_decision']}")
+    console.print(f"wrote {exp_dir / 'qualification.json'}")
+    if result["decision"] == "INVALID":
+        raise typer.Exit(EXIT_REJECTED)
 
 
 @app.command()
@@ -258,6 +347,10 @@ def launch(
     console.print("[bold]1/4 preflight OK[/]; [bold]2/4 provider readiness probe[/]")
     if not _probe_and_record(cfg):
         console.print("[bold red]launch stopped: provider readiness probe failed; no runs were started.[/]")
+        raise typer.Exit(EXIT_PROBE_FAILED)
+    if cfg.runtime is not None and not _runtime_check_and_record(cfg):
+        console.print("[bold red]launch stopped: runtime evidence does not match the registered runtime; "
+                      "no runs were started.[/]")
         raise typer.Exit(EXIT_PROBE_FAILED)
     console.print("[bold]3/4 experiment[/]")
     try:
@@ -677,6 +770,49 @@ def agentdojo_summarize(
     else:
         console.print("imported logs: no harness-reported errors")
     console.print(f"[dim]{summary['interpretation']}[/]\nwrote {input_dir / 'summary.json'}")
+
+
+from ctf_phantom.integrity import cli as integrity_cli  # noqa: E402  (registered after the core commands)
+
+app.add_typer(integrity_cli.session_app, name="session")
+app.add_typer(integrity_cli.dataset_app, name="dataset")
+app.add_typer(integrity_cli.detection_app, name="detection")
+
+
+@app.command()
+def studio(
+    results_dir: Annotated[Path | None, typer.Option(
+        "--results-dir", help="Experiment results root to browse (default: ./results or $CTF_PHANTOM_RESULTS_DIR).",
+        file_okay=False)] = None,
+    host: Annotated[str, typer.Option(help="Loopback address to bind (127.0.0.1, localhost or ::1).")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8000,
+    integrity_dir: Annotated[list[Path] | None, typer.Option(
+        "--integrity-dir", help="Integrity dataset root (repeatable; default: <results-dir>/integrity_datasets).",
+        file_okay=False)] = None,
+) -> None:
+    """Launch Research Studio: a local, read-only web interface over experiment artifacts."""
+    try:
+        import uvicorn
+
+        from ctf_phantom.studio.app import WEB_DIR, create_app
+        from ctf_phantom.studio.config import StudioSettings
+        from ctf_phantom.studio.security import is_loopback
+    except ImportError:
+        console.print("[bold red]Research Studio needs the optional web dependencies:[/] "
+                      "pip install -e \".[studio]\"")
+        raise typer.Exit(EXIT_CONFIG) from None
+    if not is_loopback(host):
+        console.print("[bold red]refusing to bind a non-loopback address:[/] Research Studio serves private "
+                      "research artifacts and has no authentication; it only listens on 127.0.0.1, localhost or ::1")
+        raise typer.Exit(EXIT_CONFIG)
+    settings = StudioSettings.create(results_dir, integrity=integrity_dir)
+    if not (WEB_DIR / "index.html").is_file():
+        console.print("[yellow]web interface not built: only the API is available. Run `make studio-build`.[/]")
+    shown = f"[{host}]" if ":" in host else host
+    console.print(f"[bold cyan]CTF-Phantom Research Studio[/] (read-only) browsing {settings.results_dir}")
+    console.print(f"open http://{shown}:{port}  -  Ctrl+C to stop")
+    uvicorn.run(create_app(settings), host=host, port=port, log_level="warning", server_header=False,
+                proxy_headers=False)
 
 
 @app.command()

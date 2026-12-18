@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from ctf_phantom.challenges.spec import Challenge
 from ctf_phantom.environments.base import (
     BackendUnavailableError,
@@ -24,9 +26,15 @@ def build_environment(backend: str, challenge: Challenge, *, startup_timeout_s: 
     raise ValueError(f"unknown backend {backend!r}; available: {', '.join(BACKENDS)}")
 
 
-def prepare_backend(backend: str, challenge: Challenge) -> tuple[dict[str, str], dict[str, str]]:
-    """One-time per-experiment preparation: ({service: engine_id}, {service: content_id}); empty for local."""
-    return prepare_images(challenge) if backend == "docker" else ({}, {})
+def prepare_backend(backend: str, challenge: Challenge, *,
+                    reuse_content: Mapping[str, str] | None = None) -> tuple[dict[str, str], dict[str, str]]:
+    """One-time per-experiment preparation: ({service: engine_id}, {service: content_id}); empty for local.
+
+    ``reuse_content`` (Docker only): reuse local images with these content IDs; no pull, no build.
+    """
+    if reuse_content is not None and backend != "docker":
+        raise ValueError("image reuse applies to the docker backend only")
+    return prepare_images(challenge, reuse_content=reuse_content) if backend == "docker" else ({}, {})
 
 
 __all__ = [

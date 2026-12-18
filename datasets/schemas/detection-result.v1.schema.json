@@ -1,0 +1,307 @@
+{
+ "$defs": {
+  "DetectionDecision": {
+   "enum": [
+    "profile_predicted",
+    "abstained"
+   ],
+   "title": "DetectionDecision",
+   "type": "string"
+  },
+  "EvidenceKind": {
+   "enum": [
+    "observable_event",
+    "session_artifact",
+    "raw_log_record",
+    "dataset_artifact",
+    "research_record"
+   ],
+   "title": "EvidenceKind",
+   "type": "string"
+  },
+  "EvidenceLayer": {
+   "enum": [
+    "platform_observable",
+    "research_oracle"
+   ],
+   "title": "EvidenceLayer",
+   "type": "string"
+  },
+  "EvidenceRef": {
+   "additionalProperties": false,
+   "description": "A reference, not a copy: the referenced content stays where it was recorded.",
+   "properties": {
+    "kind": {
+     "$ref": "#/$defs/EvidenceKind"
+    },
+    "layer": {
+     "$ref": "#/$defs/EvidenceLayer",
+     "default": "platform_observable"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "maxLength": 500,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    },
+    "ref": {
+     "description": "Identifier or relative path of the referenced item.",
+     "maxLength": 256,
+     "minLength": 1,
+     "pattern": "^[A-Za-z0-9_.:/#-]+$",
+     "title": "Ref",
+     "type": "string"
+    },
+    "sha256": {
+     "anyOf": [
+      {
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sha256"
+    }
+   },
+   "required": [
+    "kind",
+    "ref"
+   ],
+   "title": "EvidenceRef",
+   "type": "object"
+  },
+  "FeatureValue": {
+   "additionalProperties": false,
+   "properties": {
+    "missing_reason": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Missing Reason"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Value"
+    }
+   },
+   "required": [
+    "name",
+    "value"
+   ],
+   "title": "FeatureValue",
+   "type": "object"
+  },
+  "ReviewStatus": {
+   "enum": [
+    "not_reviewed",
+    "under_review",
+    "reviewed"
+   ],
+   "title": "ReviewStatus",
+   "type": "string"
+  },
+  "ScoreSemantics": {
+   "enum": [
+    "none",
+    "unvalidated_score",
+    "calibrated_probability"
+   ],
+   "title": "ScoreSemantics",
+   "type": "string"
+  },
+  "SolverProfile": {
+   "enum": [
+    "human_only",
+    "human_traditional_automation",
+    "ai_assisted_human",
+    "human_supervised_agent",
+    "autonomous_agent",
+    "scripted_automation",
+    "unknown"
+   ],
+   "title": "SolverProfile",
+   "type": "string"
+  },
+  "ValidationStatus": {
+   "enum": [
+    "unvalidated",
+    "evaluated_synthetic_only",
+    "evaluated_controlled"
+   ],
+   "title": "ValidationStatus",
+   "type": "string"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "abstention_reason": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Abstention Reason"
+  },
+  "calibration_ref": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Calibration Ref"
+  },
+  "confidence": {
+   "anyOf": [
+    {
+     "maximum": 1,
+     "minimum": 0,
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Confidence"
+  },
+  "decision": {
+   "$ref": "#/$defs/DetectionDecision"
+  },
+  "detector_id": {
+   "title": "Detector Id",
+   "type": "string"
+  },
+  "detector_version": {
+   "title": "Detector Version",
+   "type": "string"
+  },
+  "evidence": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/EvidenceRef"
+   },
+   "title": "Evidence",
+   "type": "array"
+  },
+  "features": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/FeatureValue"
+   },
+   "title": "Features",
+   "type": "array"
+  },
+  "first_evidence_offset_ms": {
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "First Evidence Offset Ms"
+  },
+  "limitations": {
+   "default": [],
+   "items": {
+    "type": "string"
+   },
+   "title": "Limitations",
+   "type": "array"
+  },
+  "observed_signals": {
+   "default": [],
+   "description": "Behavioural signals observed. A signal is not a classification.",
+   "items": {
+    "type": "string"
+   },
+   "title": "Observed Signals",
+   "type": "array"
+  },
+  "predicted_profile": {
+   "$ref": "#/$defs/SolverProfile",
+   "default": "unknown"
+  },
+  "review_status": {
+   "$ref": "#/$defs/ReviewStatus",
+   "default": "not_reviewed"
+  },
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "score": {
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Score"
+  },
+  "score_semantics": {
+   "$ref": "#/$defs/ScoreSemantics",
+   "default": "none"
+  },
+  "session_id": {
+   "title": "Session Id",
+   "type": "string"
+  },
+  "validation_status": {
+   "$ref": "#/$defs/ValidationStatus",
+   "default": "unvalidated"
+  }
+ },
+ "required": [
+  "session_id",
+  "detector_id",
+  "detector_version",
+  "decision"
+ ],
+ "title": "DetectionResult",
+ "type": "object"
+}

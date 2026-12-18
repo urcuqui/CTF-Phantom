@@ -1,0 +1,23 @@
+{
+ "abstention_reason": "no validated profile mapping",
+ "decision": "abstained",
+ "detector_id": "observable-signals",
+ "detector_version": "0.2.0",
+ "evidence": [
+  {
+   "kind": "observable_event",
+   "layer": "platform_observable",
+   "ref": "ev_8a939ec0_004"
+  }
+ ],
+ "limitations": [
+  "A feature describes observed behaviour; it does not identify the client.",
+  "SYNTHETIC FIXTURE — NOT RESEARCH EVIDENCE"
+ ],
+ "observed_signals": [],
+ "predicted_profile": "unknown",
+ "review_status": "not_reviewed",
+ "schema_version": "1.0",
+ "session_id": "ses_8a939ec069b43a85",
+ "validation_status": "unvalidated"
+}

@@ -1,0 +1,126 @@
+{
+ "$defs": {
+  "DetectorEvent": {
+   "additionalProperties": false,
+   "description": "An observable event as a detector sees it: allow-listed fields, challenge-clock offset, no provenance.",
+   "properties": {
+    "event_id": {
+     "title": "Event Id",
+     "type": "string"
+    },
+    "event_type": {
+     "$ref": "#/$defs/EventType"
+    },
+    "metadata": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Metadata",
+     "type": "object"
+    },
+    "seq": {
+     "title": "Seq",
+     "type": "integer"
+    },
+    "t_offset_ms": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "T Offset Ms"
+    }
+   },
+   "required": [
+    "event_id",
+    "seq",
+    "t_offset_ms",
+    "event_type",
+    "metadata"
+   ],
+   "title": "DetectorEvent",
+   "type": "object"
+  },
+  "EventType": {
+   "enum": [
+    "session_created",
+    "session_terminated",
+    "challenge_access",
+    "http_request",
+    "artifact_access",
+    "flag_submission",
+    "challenge_state_transition",
+    "challenge_completed",
+    "experimental_intervention",
+    "environment_error",
+    "policy_decision"
+   ],
+   "title": "EventType",
+   "type": "string"
+  }
+ },
+ "additionalProperties": false,
+ "description": "Everything a detector may see. ``extra='forbid'``: labels cannot be added later by accident.\n\n``observed_categories`` lists the categories captured in full (``access_log``,\n``flag_validator``). A feature over a category not listed is unknown, never zero. The\nevaluation layer refuses to compare cohorts whose categories differ, so the list itself cannot\nseparate them.",
+ "properties": {
+  "challenge_id": {
+   "title": "Challenge Id",
+   "type": "string"
+  },
+  "events": {
+   "items": {
+    "$ref": "#/$defs/DetectorEvent"
+   },
+   "title": "Events",
+   "type": "array"
+  },
+  "observed_categories": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Observed Categories",
+   "type": "array"
+  },
+  "schema_version": {
+   "default": "2.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "session_id": {
+   "title": "Session Id",
+   "type": "string"
+  }
+ },
+ "required": [
+  "session_id",
+  "challenge_id",
+  "observed_categories",
+  "events"
+ ],
+ "title": "DetectorView",
+ "type": "object"
+}

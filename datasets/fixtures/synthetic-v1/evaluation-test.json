@@ -1,0 +1,8 @@
+{
+ "config_type": "detection_evaluation",
+ "dataset_manifest": "manifest.json",
+ "detector_id": "observable-signals",
+ "partition": "test",
+ "schema_version": "1.0",
+ "target_profile": "autonomous_agent"
+}

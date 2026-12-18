@@ -70,6 +70,9 @@ class ScriptStep(_Strict):
     tool: str
     args: dict[str, Any] = Field(default_factory=dict)
     extract_regex: str | None = None
+    # T1 timing control: the scripted provider waits this long before answering (inside the provider
+    # call, where model inference sits for an agent). None = no delay (every historical script).
+    delay_s: float | None = Field(None, ge=0, le=600)
 
 
 class FlagSpec(_Strict):

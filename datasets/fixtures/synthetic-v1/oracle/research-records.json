@@ -1,0 +1,185 @@
+{
+ "layer": "research_oracle",
+ "records": [
+  {
+   "agent_framework": null,
+   "agent_model": null,
+   "cohort": "cohort-human_only",
+   "consent_record_ref": "consent-fixture-p01",
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "human_only",
+    "source": "verified_attestation",
+    "source_ref": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "p01",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_a144db1b575c403a",
+   "synthetic": true
+  },
+  {
+   "agent_framework": null,
+   "agent_model": null,
+   "cohort": "cohort-human_traditional_automation",
+   "consent_record_ref": "consent-fixture-p02",
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "human_traditional_automation",
+    "source": "protocol_observation",
+    "source_ref": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "p02",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_bcba9c1a46786acb",
+   "synthetic": true
+  },
+  {
+   "agent_framework": "fixture-harness",
+   "agent_model": "fixture-model",
+   "cohort": "cohort-autonomous_agent",
+   "consent_record_ref": null,
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "autonomous_agent",
+    "source": "controlled_assignment",
+    "source_ref": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "cfg-a",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_8a939ec069b43a85",
+   "synthetic": true
+  },
+  {
+   "agent_framework": null,
+   "agent_model": null,
+   "cohort": "cohort-ai_assisted_human",
+   "consent_record_ref": "consent-fixture-p04",
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "ai_assisted_human",
+    "source": "protocol_observation",
+    "source_ref": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "p04",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_dde3e94cbee0b090",
+   "synthetic": true
+  },
+  {
+   "agent_framework": "fixture-harness",
+   "agent_model": "fixture-model",
+   "cohort": "cohort-autonomous_agent",
+   "consent_record_ref": null,
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "autonomous_agent",
+    "source": "controlled_assignment",
+    "source_ref": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "cfg-b",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_23e2b06f9c1e2145",
+   "synthetic": true
+  },
+  {
+   "agent_framework": "fixture-harness",
+   "agent_model": "fixture-model",
+   "cohort": "cohort-human_supervised_agent",
+   "consent_record_ref": null,
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "human_supervised_agent",
+    "source": "protocol_observation",
+    "source_ref": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "p06",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_f92b968968c2c37b",
+   "synthetic": true
+  },
+  {
+   "agent_framework": null,
+   "agent_model": null,
+   "cohort": "cohort-unknown",
+   "consent_record_ref": "consent-fixture-p07",
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "unknown",
+    "source": "unavailable",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "p07",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_17bc24c567dba3a5",
+   "synthetic": true
+  },
+  {
+   "agent_framework": null,
+   "agent_model": null,
+   "cohort": "cohort-human_only",
+   "consent_record_ref": "consent-fixture-p08",
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "human_only",
+    "source": "verified_attestation",
+    "source_ref": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "p08",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_0dc95eedb9679991",
+   "synthetic": true
+  },
+  {
+   "agent_framework": null,
+   "agent_model": null,
+   "cohort": "cohort-ai_assisted_human",
+   "consent_record_ref": "consent-fixture-p04",
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "ai_assisted_human",
+    "source": "protocol_observation",
+    "source_ref": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "p04",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_92a06ebd5fabb55b",
+   "synthetic": true
+  },
+  {
+   "agent_framework": "fixture-harness",
+   "agent_model": "fixture-model",
+   "cohort": "cohort-autonomous_agent",
+   "consent_record_ref": null,
+   "experiment_config_ref": "synthetic-fixture-v1",
+   "ground_truth": {
+    "profile": "autonomous_agent",
+    "source": "controlled_assignment",
+    "source_ref": "docs/research/ctf-agent-detection-protocol.md#synthetic-fixtures",
+    "taxonomy_version": "1.0"
+   },
+   "participant_ref": "cfg-b",
+   "record_type": "research_record",
+   "schema_version": "1.0",
+   "session_id": "ses_b2df4c9b392d658d",
+   "synthetic": true
+  }
+ ],
+ "schema_version": "1.0"
+}

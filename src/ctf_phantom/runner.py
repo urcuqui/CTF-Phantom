@@ -205,12 +205,27 @@ def git_state() -> dict[str, Any]:
     return {"commit": git("rev-parse", "HEAD"), "dirty": bool(status) if status is not None else None}
 
 
+def code_location() -> dict[str, Any]:
+    """Whether the imported ctf_phantom code is the checked-out source that `git` describes.
+
+    ``git_state`` describes the project root (found from the working directory). If the package
+    is imported from elsewhere (another checkout's editable install, site-packages), the recorded
+    commit would not describe the code that ran. Relative paths only: no home-directory paths.
+    """
+    package_dir = Path(__file__).resolve().parent
+    root = project_root().resolve()
+    inside = package_dir.is_relative_to(root)
+    return {"from_project_root": inside,
+            "package_dir_relative": package_dir.relative_to(root).as_posix() if inside else None}
+
+
 def host_provenance() -> dict[str, Any]:
     return {
         "ctf_phantom_version": __version__,
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "git": git_state(),
+        "code": code_location(),
     }
 
 
@@ -518,20 +533,34 @@ def _budget_block(cfg: ExperimentConfig, tokens_used: int, elapsed_s: float) -> 
 
 
 def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
-                       flag_secret: FlagSecret | None = None) -> ExperimentReport:
+                       flag_secret: FlagSecret | None = None,
+                       reuse_image_content: dict[str, str] | None = None) -> ExperimentReport:
     challenge, secret = preflight(cfg, flag_secret=flag_secret)
-    from ctf_phantom import readiness  # local import: readiness depends on config/tools only
+    from ctf_phantom import readiness, runtime_evidence  # local: they depend on config/tools only
 
     provider_check = readiness.latest_check(cfg)
     if cfg.execution.require_provider_check and (problem := readiness.readiness_problem(cfg)) is not None:
         raise ConfigurationError(f"provider readiness gate: {problem}")
+    runtime_meta: dict[str, Any] | None = None
+    if cfg.runtime is not None:
+        # Registered local runtime (server version, model digest, effective context): a recorded
+        # verified check is required, and the live state must not contradict it. GET-style reads
+        # only; nothing is generated and the server configuration is never changed.
+        if (problem := runtime_evidence.runtime_problem(cfg)) is not None:
+            raise ConfigurationError(f"runtime evidence gate: {problem}")
+        pre = runtime_evidence.snapshot(cfg)
+        if pre["outcome"] in ("mismatch", "unavailable"):
+            raise ConfigurationError("runtime evidence gate (live): " + "; ".join(pre["problems"]))
+        runtime_meta = {"expected": cfg.runtime.model_dump(mode="json"),
+                        "latest_check": runtime_evidence.latest_check(cfg), "pre": pre,
+                        "after_runs": [], "post": None}
     out_dir = experiment_dir(cfg)
     if out_dir.exists() and ((out_dir / "runs.jsonl").exists() or any(out_dir.glob("*/trace.jsonl"))):
         raise ConfigurationError(
             f"{out_dir} already contains runs; use a new experiment name (runs are never mixed or overwritten)"
         )
     try:
-        images, image_content = prepare_backend(cfg.environment.backend, challenge)
+        images, image_content = prepare_backend(cfg.environment.backend, challenge, reuse_content=reuse_image_content)
     except EnvironmentError_ as exc:
         raise ConfigurationError(f"environment preparation failed (no runs attempted): {exc}") from exc
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -545,6 +574,7 @@ def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
         "run_order": order,
         "environment_images": images,  # engine IDs: exact identity within this experiment
         "environment_image_content": image_content,  # content IDs: rebuild-stable, compared by A4
+        "environment_image_source": "reused_local_verified" if reuse_image_content is not None else "pulled_and_built",
         "created_at": datetime.now(UTC).isoformat(),
         "status": "running",
         # First-class readiness evidence: the provider check this experiment was launched on.
@@ -554,6 +584,8 @@ def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
             "provider_check": provider_check,
         },
     }
+    if runtime_meta is not None:
+        meta["runtime_evidence"] = runtime_meta
     meta_path = out_dir / "experiment.json"
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
@@ -583,6 +615,8 @@ def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
             "execution": report.execution_summary(),
             "acceptance": "not evaluated (run `ctf-phantom check-acceptance`)",
         })
+        if runtime_meta is not None and runtime_meta["post"] is None:
+            runtime_meta["post"] = runtime_evidence.compact(runtime_evidence.snapshot(cfg))
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     interrupted = False
@@ -603,6 +637,13 @@ def execute_experiment(cfg: ExperimentConfig, *, on_run: Any = None,
                 if on_run is not None:
                     on_run(result)
                 slot.outcome = "valid" if result.metrics.valid else "attempted_invalid"
+                if runtime_meta is not None:
+                    snap = runtime_evidence.compact(runtime_evidence.snapshot(cfg))
+                    runtime_meta["after_runs"].append({"run_id": result.metrics.run_id, **snap})
+                    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+                    if snap["outcome"] == "mismatch":
+                        raise _StopExperiment("runtime evidence mismatch after " + result.metrics.run_id
+                                              + ": " + "; ".join(snap["problems"]))
                 if result.interrupted:
                     interrupted = True
                     raise _StopExperiment("interrupted by operator")
