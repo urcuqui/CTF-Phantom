@@ -8,6 +8,7 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from ctf_phantom import cli
@@ -73,6 +74,20 @@ def test_cli_exit_codes() -> None:
 def test_evaluate_output_is_labelled_synthetic() -> None:
     result = runner.invoke(cli.app, ["detection", "evaluate", "--json",
                                      str(DATASETS / "fixtures/synthetic-v1/evaluation-test.json")])
+    assert json.loads(result.output)["evidence_status"] == SYNTHETIC_LABEL
+
+
+def test_json_output_stays_plain_when_colour_is_forced(monkeypatch: pytest.MonkeyPatch) -> None:
+    # CI sets FORCE_COLOR=1, which makes the module-level Rich console colour everything it prints.
+    # --json must still be parseable, uncoloured JSON.
+    from rich.console import Console
+
+    from ctf_phantom.integrity import cli as integrity_cli
+
+    monkeypatch.setattr(integrity_cli, "console", Console(force_terminal=True, color_system="standard"))
+    result = runner.invoke(cli.app, ["detection", "evaluate", "--json",
+                                     str(DATASETS / "fixtures/synthetic-v1/evaluation-test.json")])
+    assert "\x1b[" not in result.output
     assert json.loads(result.output)["evidence_status"] == SYNTHETIC_LABEL
 
 

@@ -56,9 +56,14 @@ detection_app = typer.Typer(no_args_is_help=True, help="List detectors and evalu
 _FILE = typer.Argument(exists=True, dir_okay=False, readable=True)
 
 
+def _print_plain_json(data: dict[str, Any]) -> None:
+    """Write JSON as plain text: never coloured, whatever FORCE_COLOR or the terminal says."""
+    typer.echo(json.dumps(data, indent=2, default=str))
+
+
 def _emit(data: dict[str, Any], as_json: bool) -> None:
     if as_json:
-        console.print_json(json.dumps(data, default=str))
+        _print_plain_json(data)
 
 
 @session_app.command("validate")
@@ -178,8 +183,8 @@ def session_export(
                 indent=2, exclude_none=True) + "\n", mode=0o600)
         if generated:
             write_key(out, key)
-    console.print_json(json.dumps({"exported": exported, "refused": refused, "timing": timing.value,
-                                   "sessions_dir": str(out / "sessions"), "oracle_dir": str(out / "oracle")}))
+    _print_plain_json({"exported": exported, "refused": refused, "timing": timing.value,
+                       "sessions_dir": str(out / "sessions"), "oracle_dir": str(out / "oracle")})
     if not exported:
         raise typer.Exit(EXIT_INVALID_ARTIFACT)
 
