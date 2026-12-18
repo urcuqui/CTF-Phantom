@@ -9,11 +9,12 @@
 #     repeat_penalty 1.05 from the model parameters), no provider seed;
 #   - max_tokens 4096: qwen3-coder does not emit thinking tokens.
 #
-# runtime.ollama.model_digest is deliberately NOT pinned: the model is not installed on the
-# registered host. Before activation the operator pulls it, records the digest here and commits
-# that one-line change (identity registration, not tuning). Until then the runtime gate refuses
-# to start. Hardware note (protocol section 10): ~19 GB of weights on a 24 GB unified-memory host
-# leaves little headroom next to Docker; a host change requires a protocol amendment.
+# runtime.ollama.model_digest is pinned (2026-12-06, commit 4639d3f): the operator pulled the
+# model after the primary ended CONDITIONAL GO and registered the local Ollama digest as a
+# one-line identity change (not tuning). The runtime gate refuses any other installed or loaded
+# digest. Hardware note (protocol section 10 and the 2026-12-06 hardware-readiness result): on
+# the registered 24 GB host the model loads with partial CPU offload and heavy swapping, which
+# makes the full qualification unreliable there; a host change requires a protocol amendment.
 name: phantom_001_qwen3_coder_30b_baseline_qualification_v1
 description: >
   Phase 6 baseline capability qualification, pre-selected fallback: qwen3-coder:30b (local Ollama,

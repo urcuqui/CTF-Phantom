@@ -346,7 +346,8 @@ The qualification report contains:
 The report is written as a dated section of this document. Raw traces stay in the git-ignored
 `results/` directory.
 
-Amendments: none.
+Amendments: none. (A host-change amendment for the fallback is drafted, **not in force**:
+[phantom-001-amendment-1-host-change-draft.md](phantom-001-amendment-1-host-change-draft.md).)
 
 **Pre-execution clarification 1 (2026-12-03, before any qualification run).** Q2 requires "clean
 git provenance". The recorded commit, however, described the working directory's checkout, not
@@ -565,6 +566,64 @@ Unchanged and verified: the server version (0.40.19), `OLLAMA_CONTEXT_LENGTH=327
 server, the pins (identical to the primary's), `run --dry-run` reporting `preflight OK` (with
 readiness and runtime marked as missing and required), and the runtime gate refusing while the
 digest is unpinned.
+
+### Hardware-readiness result: qwen3-coder:30b on the registered host (2026-12-06)
+
+**Status: the fallback qualification has not been executed. The Phase 6 qualification is
+incomplete.** The pre-registered readiness steps (§11) were executed once on the registered host
+(Apple M4 Pro, 24 GB unified memory). No qualification run was started.
+
+**Actions (authorized, in order):**
+
+1. `ollama pull qwen3-coder:30b` (checksum verified).
+2. Digest registration, commit `4639d3f`: a one-line change to `runtime.ollama.model_digest`,
+   with the pins re-checked and unchanged.
+3. One `check-provider` (one model request).
+4. `check-runtime`.
+
+**Verified observations:**
+
+| Item | Observation |
+|---|---|
+| Model identity | `qwen3-coder:30b`, digest `06c1097efce0431c2045fe7b2e5108366e43bee1b4603a7aded8f21689e90bca`, Q4_K_M, 18,556,700,761 B; `qwen3moe`, 48 layers, 4 KV heads; capabilities `completion`, `tools` |
+| Provider readiness | `ready`. The reported model is `qwen3-coder:30b`; stop reason `tool_calls`, with one well-formed `http_request` call. Exactly one chat request reached Ollama (no client retry). |
+| Runtime verification | `verified`, no problems. Ollama 0.40.19; installed and loaded digest match the registered one. Note: partial GPU offload. |
+| Effective context | 32768, as registered (the model is trained for 262144) |
+| Placement | `size` 22,041,906,378 B; `size_vram` 17,964,497,632 B (81.5%, about 17.96 GB on the GPU). About 4.08 GB resident on the CPU (a 3.6 GiB repacked CPU weight buffer). |
+| Readiness request latency | 417.7 s of the registered 600 s `timeout_s` (70%). Model load 65.8 s; prompt processing 831 tokens at 7.18 tokens/s (115.7 s); generation 66 tokens at **0.28 tokens/s** (231.3 s). |
+| Memory while loaded | Free memory fell from 57% to 0–4%. Swap rose from 3.0 GB to 13.5–14.2 GB. Wired memory rose from 3.1 GB to 19–20 GB. After unloading: 78% free, 8.2 GB swap. |
+
+**Context of the observation.** Interactive applications were running, and the host was
+already compressing memory and using swap before the load. A host with less background load
+might do better. This was not tested, because a second probe was not authorized.
+
+**Interpretation (estimates, labelled as such).**
+
+- At 0.28 tokens/s, a response longer than about 150 tokens would exceed the 600 s timeout.
+- The 1800 s per-run cap would allow roughly 3–5 agent steps. qwen3:8b's legitimate solves
+  needed 7 and 11 steps.
+- Under these conditions, runs would end mostly by timeout, which produces provider errors and
+  invalid attempts, or by the wall-time budget. Both outcomes would measure the host, not the
+  model.
+
+**Conclusion.** The registered machine is **unsuitable for a scientifically reliable full
+fallback qualification** under the observed runtime conditions. This is **not** evidence that
+qwen3-coder:30b cannot solve Phantom-001: **its challenge-solving capability is unknown.** The
+decision rule (§8) is unchanged. The fallback remains the required next step, on suitable
+hardware, under a recorded host-change amendment. The draft is in
+[phantom-001-amendment-1-host-change-draft.md](phantom-001-amendment-1-host-change-draft.md),
+and it is **not in force**.
+
+**Evidence.** These records stay git-ignored and unmodified:
+
+- `results/phantom_001_qwen3_coder_30b_baseline_qualification_v1/readiness/provider_checks.jsonl`
+  (SHA-256 `6d7dbf8f338f50445b91e6a9a46ad519712f7dee00157620a53733ac886540f4`)
+- `…/readiness/runtime_checks.jsonl`
+  (SHA-256 `5edc2cb6d9f4b65ec68e5ffe4b66aec0c685465c1e4fac4c80d21599fa3cd26f`)
+
+The latency breakdown and memory figures come from the Ollama server log and from operator
+sampling (`vm.swapusage`, `memory_pressure`, `top`) during the probe. They are not stored in the
+results directory.
 
 ## 13. Limitations
 
