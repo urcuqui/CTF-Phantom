@@ -21,6 +21,7 @@ DOCS = ["docs/pilot-protocol.md", "docs/reproducing-first-experiment.md", "docs/
         "docs/research/integrity-i2-instrumentation-parity.md",
         "docs/research/exploratory-agent-observation-protocol.md", "docs/research/agent-qualification-status.md",
         "docs/research/integrity-i3a-behavioural-characterization.md",
+        "docs/research/integrity-i3b-exploratory-campaign.md", "docs/cli-reference.md", "docs/harness-reference.md",
         "README.md"]
 # command groups: `audit <cmd>`, `benchmark agentdojo <cmd>`, `session|dataset|detection <cmd>`
 GROUP_DEPTH = {"audit": 2, "benchmark": 3, "session": 2, "dataset": 2, "detection": 2}
